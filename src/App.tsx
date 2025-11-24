@@ -3,6 +3,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Landing from "./pages/Landing";
 import CustomerLogin from "./pages/CustomerLogin";
 import AgentLogin from "./pages/AgentLogin";
@@ -23,20 +25,64 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/customer-login" element={<CustomerLogin />} />
-          <Route path="/agent-login" element={<AgentLogin />} />
-          <Route path="/customer/otp-verify" element={<OTPVerify />} />
-          <Route path="/customer/dashboard" element={<CustomerDashboard />} />
-          <Route path="/customer/documents" element={<Documents />} />
-          <Route path="/customer/booking" element={<Booking />} />
-          <Route path="/customer/video-call" element={<CustomerVideoCall />} />
-          <Route path="/agent/dashboard" element={<AgentDashboard />} />
-          <Route path="/agent/video-call" element={<AgentVideoCall />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <AuthProvider>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/customer-login" element={<CustomerLogin />} />
+            <Route path="/agent-login" element={<AgentLogin />} />
+            <Route path="/customer/otp-verify" element={<OTPVerify />} />
+            <Route 
+              path="/customer/dashboard" 
+              element={
+                <ProtectedRoute allowedRoles={['customer']}>
+                  <CustomerDashboard />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/customer/documents" 
+              element={
+                <ProtectedRoute allowedRoles={['customer']}>
+                  <Documents />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/customer/booking" 
+              element={
+                <ProtectedRoute allowedRoles={['customer']}>
+                  <Booking />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/customer/video-call" 
+              element={
+                <ProtectedRoute allowedRoles={['customer']}>
+                  <CustomerVideoCall />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/agent/dashboard" 
+              element={
+                <ProtectedRoute allowedRoles={['agent', 'admin']}>
+                  <AgentDashboard />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/agent/video-call" 
+              element={
+                <ProtectedRoute allowedRoles={['agent', 'admin']}>
+                  <AgentVideoCall />
+                </ProtectedRoute>
+              } 
+            />
+            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

@@ -7,40 +7,62 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Shield, ArrowLeft } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 
 const CustomerLogin = () => {
   const [isLoading, setIsLoading] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [signupName, setSignupName] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPhone, setSignupPhone] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { signIn, signUp } = useAuth();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await signIn(loginEmail, loginPassword);
       toast({
         title: "Login successful",
         description: "Welcome back to SecureKYC",
       });
       navigate("/customer/dashboard");
-    }, 1500);
+    } catch (error: any) {
+      toast({
+        title: "Login failed",
+        description: error.message || "Invalid credentials",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await signUp(signupEmail, signupPassword, signupName, signupPhone);
       toast({
-        title: "Account created",
-        description: "Please verify your phone number",
+        title: "Account created successfully",
+        description: "You can now log in with your credentials",
       });
-      navigate("/customer/otp-verify");
-    }, 1500);
+      navigate("/customer/dashboard");
+    } catch (error: any) {
+      toast({
+        title: "Signup failed",
+        description: error.message || "Failed to create account",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -70,11 +92,13 @@ const CustomerLogin = () => {
             <TabsContent value="login">
               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="login-email">Email or Phone</Label>
+                  <Label htmlFor="login-email">Email</Label>
                   <Input 
                     id="login-email" 
-                    type="text" 
-                    placeholder="Enter your email or phone number"
+                    type="email" 
+                    placeholder="Enter your email"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
                     required
                   />
                 </div>
@@ -84,6 +108,8 @@ const CustomerLogin = () => {
                     id="login-password" 
                     type="password" 
                     placeholder="Enter your password"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
                     required
                   />
                 </div>
@@ -106,6 +132,8 @@ const CustomerLogin = () => {
                     id="signup-name" 
                     type="text" 
                     placeholder="Enter your full name"
+                    value={signupName}
+                    onChange={(e) => setSignupName(e.target.value)}
                     required
                   />
                 </div>
@@ -115,6 +143,8 @@ const CustomerLogin = () => {
                     id="signup-email" 
                     type="email" 
                     placeholder="Enter your email"
+                    value={signupEmail}
+                    onChange={(e) => setSignupEmail(e.target.value)}
                     required
                   />
                 </div>
@@ -124,6 +154,8 @@ const CustomerLogin = () => {
                     id="signup-phone" 
                     type="tel" 
                     placeholder="+1 (555) 000-0000"
+                    value={signupPhone}
+                    onChange={(e) => setSignupPhone(e.target.value)}
                     required
                   />
                 </div>
@@ -132,8 +164,11 @@ const CustomerLogin = () => {
                   <Input 
                     id="signup-password" 
                     type="password" 
-                    placeholder="Create a strong password"
+                    placeholder="Create a strong password (min 6 characters)"
+                    value={signupPassword}
+                    onChange={(e) => setSignupPassword(e.target.value)}
                     required
+                    minLength={6}
                   />
                 </div>
                 <Button type="submit" className="w-full bg-primary hover:bg-primary/90" disabled={isLoading}>
