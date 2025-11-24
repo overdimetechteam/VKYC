@@ -25,33 +25,7 @@ export const useAgents = () => {
       if (rolesError) throw rolesError;
 
       if (!agentRoles || agentRoles.length === 0) {
-        // Return mock agents when no real agents exist
-        return [
-          {
-            id: 'mock-agent-1',
-            name: 'Sarah Williams',
-            avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah',
-            rating: 4.9,
-            completedCalls: 127,
-            availability: 'available' as const
-          },
-          {
-            id: 'mock-agent-2',
-            name: 'Michael Chen',
-            avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Michael',
-            rating: 4.8,
-            completedCalls: 103,
-            availability: 'available' as const
-          },
-          {
-            id: 'mock-agent-3',
-            name: 'Emily Rodriguez',
-            avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Emily',
-            rating: 4.7,
-            completedCalls: 95,
-            availability: 'limited' as const
-          }
-        ];
+        return [];
       }
 
       const agentIds = agentRoles.map(r => r.user_id);
@@ -112,9 +86,7 @@ export const useCreateBooking = () => {
 
       if (fetchError) throw fetchError;
 
-      // Check if agentId is a mock agent (not a valid UUID)
-      const isMockAgent = agentId.startsWith('mock-agent-');
-      const actualAgentId = isMockAgent ? null : agentId;
+      const actualAgentId = agentId;
 
       if (existingCase) {
         // Update existing case with scheduled time and agent

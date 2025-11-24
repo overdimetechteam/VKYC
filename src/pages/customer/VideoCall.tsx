@@ -27,6 +27,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useVerificationCase } from "@/hooks/useVerificationCase";
 import { useWebRTCSignaling } from "@/hooks/useWebRTCSignaling";
 import { FaceVerification } from "@/components/FaceVerification";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Question {
   id: string;
@@ -98,38 +99,31 @@ const CustomerVideoCall = () => {
     };
   }, [verificationCase?.id, verificationCase?.agent_id]);
 
-  // Mock questionnaire
-  const [questions, setQuestions] = useState<Question[]>([
-    {
-      id: "q1",
-      question: "What is your date of birth?",
-      type: "text",
-      answer: ""
-    },
-    {
-      id: "q2",
-      question: "What is your current employment status?",
-      type: "choice",
-      options: ["Employed", "Self-Employed", "Unemployed", "Student", "Retired"],
-      answer: ""
-    },
-    {
-      id: "q3",
-      question: "Do you have a prior banking relationship with us?",
-      type: "yes-no",
-      answer: ""
-    }
-  ]);
-
+  const [questions, setQuestions] = useState<Question[]>([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number | null>(null);
   const [showDocuments, setShowDocuments] = useState(false);
 
-  // Mock documents
-  const documents = [
-    { id: "doc-1", type: "National ID", status: "verified" },
-    { id: "doc-2", type: "Proof of Address", status: "verified" },
-    { id: "doc-3", type: "Selfie", status: "verified" }
-  ];
+  // Fetch questionnaire responses
+  useEffect(() => {
+    if (verificationCase?.id) {
+      supabase
+        .from('questionnaire_responses')
+        .select('*')
+        .eq('case_id', verificationCase.id)
+        .then(({ data }) => {
+          if (data) {
+            setQuestions(data.map(resp => ({
+              id: resp.question_id,
+              question: resp.question_text,
+              type: resp.question_type as "text" | "choice" | "yes-no",
+              answer: resp.answer || ''
+            })));
+          }
+        });
+    }
+  }, [verificationCase?.id]);
+
+  const documents = verificationCase?.documents || [];
 
   // Call timer
   useEffect(() => {
@@ -200,14 +194,33 @@ const CustomerVideoCall = () => {
     ));
   };
 
-  const handleSubmitAnswer = (questionId: string) => {
+  const handleSubmitAnswer = async (questionId: string) => {
     const question = questions.find(q => q.id === questionId);
     if (question?.answer) {
-      toast({
-        title: "Answer submitted",
-        description: "Agent has received your response"
-      });
-      setCurrentQuestionIndex(null);
+      try {
+        const { error } = await supabase
+          .from('questionnaire_responses')
+          .update({
+            answer: question.answer,
+            answered_at: new Date().toISOString()
+          })
+          .eq('question_id', questionId)
+          .eq('case_id', verificationCase?.id);
+
+        if (error) throw error;
+
+        toast({
+          title: "Answer submitted",
+          description: "Agent has received your response"
+        });
+        setCurrentQuestionIndex(null);
+      } catch (error: any) {
+        toast({
+          title: "Error submitting answer",
+          description: error.message,
+          variant: "destructive"
+        });
+      }
     } else {
       toast({
         title: "Please provide an answer",
@@ -497,7 +510,7 @@ const CustomerVideoCall = () => {
                 <div className="space-y-2">
                   {documents.map((doc) => (
                     <div key={doc.id} className="flex items-center justify-between p-2 bg-muted rounded">
-                      <span className="text-sm">{doc.type}</span>
+                      <span className="text-sm">{doc.document_type}</span>
                       <Badge variant="secondary" className="bg-success/10 text-success text-xs">
                         <CheckCircle className="h-3 w-3 mr-1" />
                         Verified

@@ -32,10 +32,13 @@ import {
   Clock,
   Star
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import Webcam from "react-webcam";
 import { cn } from "@/lib/utils";
+import { useCaseDetails } from "@/hooks/useCaseDetails";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Document {
   id: string;
@@ -48,6 +51,10 @@ interface Document {
 const AgentVideoCall = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { caseId } = useParams<{ caseId: string }>();
+  const { user } = useAuth();
+  const { data: caseDetails, isLoading } = useCaseDetails(caseId || '');
+  
   const webcamRef = useRef<Webcam>(null);
   const [isMicOn, setIsMicOn] = useState(true);
   const [isVideoOn, setIsVideoOn] = useState(true);
@@ -58,78 +65,66 @@ const AgentVideoCall = () => {
   const [rejectionReason, setRejectionReason] = useState("");
   const [notes, setNotes] = useState("");
 
-  // Mock customer data
-  const customerData = {
-    id: "cust-001",
-    name: "John Smith",
-    email: "john.smith@email.com",
-    phone: "+1 (555) 123-4567",
-    applicationId: "KYC-2024-001",
-    registrationDate: "Dec 20, 2024",
+  // Extract customer data from case details
+  const customerData = caseDetails ? {
+    id: caseDetails.customer_id,
+    name: caseDetails.profiles?.full_name || 'Unknown',
+    email: caseDetails.profiles?.email || '',
+    phone: caseDetails.profiles?.phone || '',
+    applicationId: caseDetails.application_id,
+    registrationDate: new Date(caseDetails.created_at).toLocaleDateString(),
     customerType: "Individual",
-    riskScore: 25,
+    riskScore: caseDetails.risk_level === 'low' ? 25 : caseDetails.risk_level === 'medium' ? 50 : 75,
     location: {
-      latitude: "37.7749",
-      longitude: "-122.4194",
-      address: "123 Market St, San Francisco, CA 94102",
-      accuracy: "High"
+      latitude: caseDetails.location_latitude || '',
+      longitude: caseDetails.location_longitude || '',
+      address: caseDetails.location_address || '',
+      accuracy: caseDetails.location_verified ? "High" : "Unknown"
     }
+  } : null;
+
+  // Extract documents from case details
+  const documents: Document[] = caseDetails?.documents?.map((doc: any) => ({
+    id: doc.id,
+    type: doc.document_type,
+    url: doc.file_path,
+    status: doc.status as "verified" | "pending" | "rejected",
+    notes: doc.verification_notes
+  })) || [];
+
+  // Extract questionnaire responses
+  const questionnaire = caseDetails?.questionnaire_responses?.map((resp: any) => ({
+    id: resp.question_id,
+    question: resp.question_text,
+    answer: resp.answer || '',
+    answered: !!resp.answer
+  })) || [];
+
+  // Extract verification checks
+  const verificationChecks = {
+    faceMatch: caseDetails?.face_match_score ? {
+      status: "completed",
+      score: caseDetails.face_match_score,
+      result: caseDetails.face_match_score >= 80 ? "pass" : "fail"
+    } : { status: "pending", score: 0, result: "pending" },
+    livenessCheck: caseDetails?.liveness_score ? {
+      status: "completed",
+      score: caseDetails.liveness_score,
+      result: caseDetails.liveness_score >= 80 ? "pass" : "fail"
+    } : { status: "pending", score: 0, result: "pending" },
+    documentAuthenticity: caseDetails?.document_authenticity_score ? {
+      status: "completed",
+      score: caseDetails.document_authenticity_score,
+      result: caseDetails.document_authenticity_score >= 80 ? "pass" : "fail"
+    } : { status: "pending", score: 0, result: "pending" },
+    geoLocation: {
+      status: caseDetails?.location_verified ? "completed" : "pending",
+      result: caseDetails?.location_verified ? "verified" : "pending"
+    },
+    watchlistScreening: { status: "pending", result: "pending" },
+    pepCheck: { status: "pending", result: "pending" },
+    duplicateCheck: { status: "pending", result: "pending" }
   };
-
-  // Mock documents
-  const [documents, setDocuments] = useState<Document[]>([
-    {
-      id: "doc-1",
-      type: "National ID",
-      url: "/placeholder.svg",
-      status: "pending"
-    },
-    {
-      id: "doc-2",
-      type: "Proof of Address",
-      url: "/placeholder.svg",
-      status: "pending"
-    },
-    {
-      id: "doc-3",
-      type: "Selfie",
-      url: "/placeholder.svg",
-      status: "pending"
-    }
-  ]);
-
-  // Mock questionnaire
-  const [questionnaire, setQuestionnaire] = useState([
-    {
-      id: "q1",
-      question: "What is your date of birth?",
-      answer: "January 15, 1990",
-      answered: true
-    },
-    {
-      id: "q2",
-      question: "What is your current residential address?",
-      answer: "123 Market St, San Francisco, CA 94102",
-      answered: true
-    },
-    {
-      id: "q3",
-      question: "What is the purpose of opening this account?",
-      answer: "",
-      answered: false
-    }
-  ]);
-
-  // Mock verification checks
-  const [verificationChecks, setVerificationChecks] = useState({
-    faceMatch: { status: "completed", score: 96, result: "pass" },
-    livenessCheck: { status: "completed", score: 98, result: "pass" },
-    documentAuthenticity: { status: "completed", score: 94, result: "pass" },
-    geoLocation: { status: "completed", result: "verified" },
-    watchlistScreening: { status: "completed", result: "clear" },
-    pepCheck: { status: "completed", result: "clear" },
-    duplicateCheck: { status: "completed", result: "no-match" }
-  });
 
   // Call timer
   useEffect(() => {
@@ -190,14 +185,29 @@ const AgentVideoCall = () => {
     }
   };
 
-  const handleDocumentVerify = (docId: string, status: "verified" | "rejected") => {
-    setDocuments(docs => docs.map(doc =>
-      doc.id === docId ? { ...doc, status } : doc
-    ));
-    toast({
-      title: `Document ${status}`,
-      variant: status === "verified" ? "default" : "destructive"
-    });
+  const handleDocumentVerify = async (docId: string, status: "verified" | "rejected") => {
+    try {
+      const { error } = await supabase
+        .from('documents')
+        .update({
+          status,
+          verified_at: new Date().toISOString()
+        })
+        .eq('id', docId);
+
+      if (error) throw error;
+
+      toast({
+        title: `Document ${status}`,
+        variant: status === "verified" ? "default" : "destructive"
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error updating document",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
   };
 
   const handleSendQuestion = (questionId: string) => {
@@ -207,7 +217,7 @@ const AgentVideoCall = () => {
     });
   };
 
-  const handleSubmitDecision = () => {
+  const handleSubmitDecision = async () => {
     if (!decision) {
       toast({
         title: "No decision selected",
@@ -226,16 +236,47 @@ const AgentVideoCall = () => {
       return;
     }
 
-    toast({
-      title: "Decision submitted",
-      description: `Case has been ${decision}d`,
-    });
-    
-    // Simulate saving and ending
-    setTimeout(() => {
-      navigate("/agent/dashboard");
-    }, 2000);
+    try {
+      const { error } = await supabase
+        .from('verification_cases')
+        .update({
+          decision,
+          status: decision === 'approve' ? 'completed' : decision === 'reject' ? 'rejected' : 'in-progress',
+          rejection_reason: decision === 'reject' ? rejectionReason : null,
+          agent_notes: notes,
+          completed_at: decision !== 'escalate' ? new Date().toISOString() : null
+        })
+        .eq('id', caseId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Decision submitted",
+        description: `Case has been ${decision}d`,
+      });
+      
+      setTimeout(() => {
+        navigate("/agent/dashboard");
+      }, 2000);
+    } catch (error: any) {
+      toast({
+        title: "Error submitting decision",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
   };
+
+  if (isLoading || !caseDetails || !customerData) {
+    return (
+      <div className="h-screen flex items-center justify-center">
+        <Card className="p-8 text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
+          <h3 className="font-semibold mb-2">Loading case details...</h3>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">

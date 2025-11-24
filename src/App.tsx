@@ -76,7 +76,7 @@ const App = () => (
               } 
             />
             <Route 
-              path="/agent/video-call" 
+              path="/agent/video-call/:caseId" 
               element={
                 <ProtectedRoute allowedRoles={['agent', 'admin']}>
                   <AgentVideoCall />
