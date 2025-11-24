@@ -25,7 +25,33 @@ export const useAgents = () => {
       if (rolesError) throw rolesError;
 
       if (!agentRoles || agentRoles.length === 0) {
-        return [];
+        // Return mock agents when no real agents exist
+        return [
+          {
+            id: 'mock-agent-1',
+            name: 'Sarah Williams',
+            avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah',
+            rating: 4.9,
+            completedCalls: 127,
+            availability: 'available' as const
+          },
+          {
+            id: 'mock-agent-2',
+            name: 'Michael Chen',
+            avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Michael',
+            rating: 4.8,
+            completedCalls: 103,
+            availability: 'available' as const
+          },
+          {
+            id: 'mock-agent-3',
+            name: 'Emily Rodriguez',
+            avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Emily',
+            rating: 4.7,
+            completedCalls: 95,
+            availability: 'limited' as const
+          }
+        ];
       }
 
       const agentIds = agentRoles.map(r => r.user_id);
