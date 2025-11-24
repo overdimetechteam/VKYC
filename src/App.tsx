@@ -10,6 +10,7 @@ import OTPVerify from "./pages/customer/OTPVerify";
 import CustomerDashboard from "./pages/customer/Dashboard";
 import Documents from "./pages/customer/Documents";
 import Booking from "./pages/customer/Booking";
+import CustomerVideoCall from "./pages/customer/VideoCall";
 import AgentDashboard from "./pages/agent/Dashboard";
 import AgentVideoCall from "./pages/agent/VideoCall";
 import NotFound from "./pages/NotFound";
@@ -30,6 +31,7 @@ const App = () => (
           <Route path="/customer/dashboard" element={<CustomerDashboard />} />
           <Route path="/customer/documents" element={<Documents />} />
           <Route path="/customer/booking" element={<Booking />} />
+          <Route path="/customer/video-call" element={<CustomerVideoCall />} />
           <Route path="/agent/dashboard" element={<AgentDashboard />} />
           <Route path="/agent/video-call" element={<AgentVideoCall />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
