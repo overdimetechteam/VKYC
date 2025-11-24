@@ -6,25 +6,39 @@ import { Label } from "@/components/ui/label";
 import { Shield, ArrowLeft, UserCog } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 
 const AgentLogin = () => {
   const [isLoading, setIsLoading] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { signIn, userRole } = useAuth();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await signIn(email, password);
+      
+      // Wait a bit for role to be fetched
+      setTimeout(() => {
+        toast({
+          title: "Login successful",
+          description: "Welcome to Agent Dashboard",
+        });
+        navigate("/agent/dashboard");
+      }, 500);
+    } catch (error: any) {
       toast({
-        title: "Login successful",
-        description: "Welcome to Agent Dashboard",
+        title: "Login failed",
+        description: error.message || "Invalid credentials",
+        variant: "destructive",
       });
-      navigate("/agent/dashboard");
-    }, 1500);
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -52,7 +66,8 @@ const AgentLogin = () => {
                 id="agent-email" 
                 type="email" 
                 placeholder="agent@securekyc.com"
-                defaultValue="agent@demo.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
@@ -62,7 +77,8 @@ const AgentLogin = () => {
                 id="agent-password" 
                 type="password" 
                 placeholder="Enter your password"
-                defaultValue="demo123"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </div>
