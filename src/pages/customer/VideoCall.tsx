@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { useVerificationCase } from "@/hooks/useVerificationCase";
 import { useWebRTCSignaling } from "@/hooks/useWebRTCSignaling";
+import { useCallRecording } from "@/hooks/useCallRecording";
 import { FaceVerification } from "@/components/FaceVerification";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -66,13 +67,23 @@ const CustomerVideoCall = () => {
     verificationCase?.agent_id || ''
   );
 
+  // Call recording
+  const { isRecording, startRecording, stopRecording } = useCallRecording(
+    verificationCase?.id || ''
+  );
+
   // Attach streams to video elements
   useEffect(() => {
     if (localStream && localVideoRef.current) {
       localVideoRef.current.srcObject = localStream;
       console.log('Local stream attached');
+      
+      // Start recording when local stream is ready
+      if (!isRecording) {
+        startRecording(localStream);
+      }
     }
-  }, [localStream]);
+  }, [localStream, isRecording, startRecording]);
 
   useEffect(() => {
     if (remoteStream && remoteVideoRef.current) {
@@ -84,6 +95,26 @@ const CustomerVideoCall = () => {
   // Auto-start call when component mounts
   useEffect(() => {
     if (verificationCase?.id && verificationCase?.agent_id) {
+      // Update case status to 'in-progress' so it shows in agent's active calls
+      const updateCaseStatus = async () => {
+        try {
+          const { error } = await supabase
+            .from('verification_cases')
+            .update({ 
+              status: 'in-progress',
+              started_at: new Date().toISOString()
+            })
+            .eq('id', verificationCase.id);
+
+          if (error) throw error;
+          console.log('Case status updated to in-progress');
+        } catch (error) {
+          console.error('Failed to update case status:', error);
+        }
+      };
+
+      updateCaseStatus();
+
       startCall().catch(error => {
         console.error('Failed to start call:', error);
         toast({
@@ -171,8 +202,28 @@ const CustomerVideoCall = () => {
     });
   };
 
-  const handleEndCall = () => {
+  const handleEndCall = async () => {
     if (confirm("Are you sure you want to end this call?")) {
+      // Stop recording first
+      if (isRecording) {
+        stopRecording();
+      }
+
+      // Update case status when call ends
+      if (verificationCase?.id) {
+        try {
+          await supabase
+            .from('verification_cases')
+            .update({ 
+              status: 'completed',
+              completed_at: new Date().toISOString()
+            })
+            .eq('id', verificationCase.id);
+        } catch (error) {
+          console.error('Failed to update case status:', error);
+        }
+      }
+
       endCall();
       toast({
         title: "Call ended",
