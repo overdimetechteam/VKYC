@@ -36,7 +36,7 @@ interface Agent {
 interface TimeSlot {
   time: string;
   available: boolean;
-  agentId?: string;
+  agentIds: string[]; // Support multiple agents per slot
 }
 
 const Booking = () => {
@@ -46,6 +46,8 @@ const Booking = () => {
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [countdown, setCountdown] = useState("");
+  const [showAgentSelector, setShowAgentSelector] = useState(false);
+  const [currentSlotAgents, setCurrentSlotAgents] = useState<Agent[]>([]);
 
   // Fetch agents and booking data
   const { data: agents = [], isLoading: agentsLoading } = useAgents();
@@ -226,13 +228,19 @@ const Booking = () => {
         if (isInBreakTime(schedule.agent_id, minutes)) continue;
 
         if (!isAgentBooked) {
-          // Add or update slot
+          // Add or update slot with multiple agents
           const existingSlot = slots.find(s => s.time === time);
-          if (!existingSlot) {
+          if (existingSlot) {
+            // Add this agent to the existing slot
+            if (!existingSlot.agentIds.includes(schedule.agent_id)) {
+              existingSlot.agentIds.push(schedule.agent_id);
+            }
+          } else {
+            // Create new slot with this agent
             slots.push({
               time,
               available: true,
-              agentId: schedule.agent_id
+              agentIds: [schedule.agent_id]
             });
             generatedSlots.add(time);
           }
@@ -337,23 +345,35 @@ const Booking = () => {
     return () => clearInterval(interval);
   }, [isConfirmed, verificationCase]);
 
-  // Get agent by time slot
-  const getAgentForSlot = (slot: TimeSlot) => {
-    return agents.find(a => a.id === slot.agentId);
+  // Get agents for a time slot
+  const getAgentsForSlot = (slot: TimeSlot): Agent[] => {
+    return agents.filter(a => slot.agentIds.includes(a.id));
   };
 
-  // Auto-select agent when time is selected
-  useEffect(() => {
-    if (selectedTime) {
-      const slot = timeSlots.find(s => s.time === selectedTime);
-      if (slot && slot.agentId) {
-        const agent = agents.find(a => a.id === slot.agentId);
-        if (agent) {
-          setSelectedAgent(agent);
-        }
-      }
+  // Handle time slot selection
+  const handleTimeSlotClick = (slot: TimeSlot) => {
+    const availableAgents = getAgentsForSlot(slot);
+    
+    if (availableAgents.length === 0) return;
+    
+    setSelectedTime(slot.time);
+    
+    if (availableAgents.length === 1) {
+      // Auto-select if only one agent
+      setSelectedAgent(availableAgents[0]);
+      setShowAgentSelector(false);
+    } else {
+      // Show selector if multiple agents
+      setCurrentSlotAgents(availableAgents);
+      setShowAgentSelector(true);
     }
-  }, [selectedTime]);
+  };
+
+  // Clear agent selector when date changes
+  useEffect(() => {
+    setShowAgentSelector(false);
+    setCurrentSlotAgents([]);
+  }, [selectedDate]);
 
   if (isConfirmed && verificationCase?.scheduled_at) {
     const scheduledDate = new Date(verificationCase.scheduled_at);
@@ -599,14 +619,15 @@ const Booking = () => {
             ) : (
               <div className="space-y-2 max-h-[500px] overflow-y-auto">
                 {timeSlots.map((slot, index) => {
-                  const agent = getAgentForSlot(slot);
+                  const slotAgents = getAgentsForSlot(slot);
+                  const agentCount = slotAgents.length;
                   return (
                     <button
                       key={index}
-                      onClick={() => slot.available && setSelectedTime(slot.time)}
+                      onClick={() => handleTimeSlotClick(slot)}
                       disabled={!slot.available}
                       className={cn(
-                        "w-full p-3 rounded-lg border-2 text-left transition-all",
+                        "w-full p-3 rounded-lg border-2 text-left transition-all group",
                         selectedTime === slot.time
                           ? "border-primary bg-primary/10"
                           : slot.available
@@ -615,22 +636,27 @@ const Booking = () => {
                       )}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold">{slot.time}</span>
-                        {slot.available ? (
-                          <Badge variant="secondary" className="bg-success/10 text-success text-xs">
-                            Available
-                          </Badge>
-                        ) : (
-                          <Badge variant="secondary" className="bg-muted text-muted-foreground text-xs">
-                            Booked
-                          </Badge>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <Clock className="h-4 w-4 text-primary" />
+                            <span className="font-semibold">{slot.time}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="secondary" className="text-xs">
+                              <User className="h-3 w-3 mr-1" />
+                              {agentCount} {agentCount === 1 ? 'agent' : 'agents'}
+                            </Badge>
+                            {agentCount === 1 && slotAgents[0] && (
+                              <span className="text-xs text-muted-foreground">
+                                {slotAgents[0].name}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {selectedTime === slot.time && (
+                          <CheckCircle className="h-5 w-5 text-primary flex-shrink-0" />
                         )}
                       </div>
-                      {agent && slot.available && (
-                        <p className="text-xs text-muted-foreground mt-1">
-                          with {agent.name}
-                        </p>
-                      )}
                     </button>
                   );
                 })}
@@ -638,17 +664,61 @@ const Booking = () => {
             )}
           </Card>
 
-          {/* Agent & Summary Section */}
+          {/* Agent Details & Selection */}
           <Card className="p-6 shadow-card animate-slide-up" style={{ animationDelay: "0.2s" }}>
             <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
               <User className="h-5 w-5 text-primary" />
-              Agent Details
+              {showAgentSelector ? 'Select Your Agent' : 'Agent Details'}
             </h2>
             
-            {!selectedAgent ? (
+            {showAgentSelector ? (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground mb-4">
+                  Multiple agents are available for this time slot. Choose your preferred agent:
+                </p>
+                {currentSlotAgents.map((agent) => (
+                  <button
+                    key={agent.id}
+                    onClick={() => {
+                      setSelectedAgent(agent);
+                      setShowAgentSelector(false);
+                    }}
+                    className={cn(
+                      "w-full p-4 rounded-lg border-2 text-left transition-all hover:shadow-sm",
+                      selectedAgent?.id === agent.id
+                        ? "border-primary bg-primary/5"
+                        : "border-border hover:border-primary/50 hover:bg-accent/50"
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <Avatar className="h-12 w-12 border-2 border-background">
+                        <AvatarImage src={agent.avatar} alt={agent.name} />
+                        <AvatarFallback className="bg-primary/10 text-primary">
+                          {agent.name.split(' ').map(n => n[0]).join('')}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1">
+                        <p className="font-semibold text-foreground">{agent.name}</p>
+                        <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
+                          <div className="flex items-center gap-1">
+                            <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
+                            <span>{agent.rating}</span>
+                          </div>
+                          <span>•</span>
+                          <span>{agent.completedCalls} calls</span>
+                        </div>
+                      </div>
+                      {selectedAgent?.id === agent.id && (
+                        <CheckCircle className="h-5 w-5 text-primary flex-shrink-0" />
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            ) : !selectedAgent ? (
               <div className="text-center py-12 text-muted-foreground">
                 <User className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p>Select a time slot to see your agent</p>
+                <p>Select a time to view agent details</p>
               </div>
             ) : (
               <>
