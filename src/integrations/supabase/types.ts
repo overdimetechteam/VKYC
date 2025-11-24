@@ -14,16 +14,321 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      call_recordings: {
+        Row: {
+          case_id: string
+          created_at: string
+          duration_seconds: number | null
+          ended_at: string | null
+          file_size: number | null
+          id: string
+          recording_path: string
+          started_at: string
+        }
+        Insert: {
+          case_id: string
+          created_at?: string
+          duration_seconds?: number | null
+          ended_at?: string | null
+          file_size?: number | null
+          id?: string
+          recording_path: string
+          started_at: string
+        }
+        Update: {
+          case_id?: string
+          created_at?: string
+          duration_seconds?: number | null
+          ended_at?: string | null
+          file_size?: number | null
+          id?: string
+          recording_path?: string
+          started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "call_recordings_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "verification_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documents: {
+        Row: {
+          case_id: string
+          document_type: string
+          file_name: string
+          file_path: string
+          file_size: number | null
+          id: string
+          mime_type: string | null
+          status: string
+          uploaded_at: string
+          verification_notes: string | null
+          verified_at: string | null
+        }
+        Insert: {
+          case_id: string
+          document_type: string
+          file_name: string
+          file_path: string
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          status?: string
+          uploaded_at?: string
+          verification_notes?: string | null
+          verified_at?: string | null
+        }
+        Update: {
+          case_id?: string
+          document_type?: string
+          file_name?: string
+          file_path?: string
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          status?: string
+          uploaded_at?: string
+          verification_notes?: string | null
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "verification_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          phone: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          phone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          phone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      questionnaire_responses: {
+        Row: {
+          answer: string | null
+          answered_at: string | null
+          case_id: string
+          created_at: string
+          id: string
+          question_id: string
+          question_text: string
+          question_type: string
+        }
+        Insert: {
+          answer?: string | null
+          answered_at?: string | null
+          case_id: string
+          created_at?: string
+          id?: string
+          question_id: string
+          question_text: string
+          question_type: string
+        }
+        Update: {
+          answer?: string | null
+          answered_at?: string | null
+          case_id?: string
+          created_at?: string
+          id?: string
+          question_id?: string
+          question_text?: string
+          question_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "questionnaire_responses_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "verification_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      verification_cases: {
+        Row: {
+          agent_id: string | null
+          agent_notes: string | null
+          application_id: string
+          completed_at: string | null
+          created_at: string
+          customer_id: string
+          decision: string | null
+          document_authenticity_score: number | null
+          face_match_score: number | null
+          id: string
+          liveness_score: number | null
+          location_address: string | null
+          location_latitude: string | null
+          location_longitude: string | null
+          location_verified: boolean | null
+          rejection_reason: string | null
+          risk_level: string | null
+          scheduled_at: string | null
+          started_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          agent_id?: string | null
+          agent_notes?: string | null
+          application_id: string
+          completed_at?: string | null
+          created_at?: string
+          customer_id: string
+          decision?: string | null
+          document_authenticity_score?: number | null
+          face_match_score?: number | null
+          id?: string
+          liveness_score?: number | null
+          location_address?: string | null
+          location_latitude?: string | null
+          location_longitude?: string | null
+          location_verified?: boolean | null
+          rejection_reason?: string | null
+          risk_level?: string | null
+          scheduled_at?: string | null
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string | null
+          agent_notes?: string | null
+          application_id?: string
+          completed_at?: string | null
+          created_at?: string
+          customer_id?: string
+          decision?: string | null
+          document_authenticity_score?: number | null
+          face_match_score?: number | null
+          id?: string
+          liveness_score?: number | null
+          location_address?: string | null
+          location_latitude?: string | null
+          location_longitude?: string | null
+          location_verified?: boolean | null
+          rejection_reason?: string | null
+          risk_level?: string | null
+          scheduled_at?: string | null
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      verification_checks: {
+        Row: {
+          case_id: string
+          check_type: string
+          checked_at: string
+          details: Json | null
+          id: string
+          result: string | null
+          score: number | null
+          status: string
+        }
+        Insert: {
+          case_id: string
+          check_type: string
+          checked_at?: string
+          details?: Json | null
+          id?: string
+          result?: string | null
+          score?: number | null
+          status?: string
+        }
+        Update: {
+          case_id?: string
+          check_type?: string
+          checked_at?: string
+          details?: Json | null
+          id?: string
+          result?: string | null
+          score?: number | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verification_checks_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "verification_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_agent_or_admin: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "customer" | "agent" | "supervisor" | "admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +455,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["customer", "agent", "supervisor", "admin"],
+    },
   },
 } as const
