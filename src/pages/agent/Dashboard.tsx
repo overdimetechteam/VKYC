@@ -95,6 +95,12 @@ const AgentDashboard = () => {
             <span className="text-xl font-bold">Agent Dashboard</span>
           </div>
           <div className="flex items-center gap-4">
+            <Link to="/agent/cases">
+              <Button variant="ghost" size="sm">
+                <FileText className="h-4 w-4 mr-2" />
+                Cases
+              </Button>
+            </Link>
             <Badge variant="secondary" className="bg-success/10 text-success">
               <Activity className="h-3 w-3 mr-1" />
               Online
