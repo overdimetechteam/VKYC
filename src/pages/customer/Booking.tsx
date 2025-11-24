@@ -12,12 +12,15 @@ import {
   CheckCircle,
   Video,
   User,
-  Star
+  Star,
+  Loader2
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { format, addDays, addMinutes, isSameDay, isPast, isToday } from "date-fns";
+import { format, addDays, setHours, setMinutes } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useAgents, useCreateBooking, useAvailableSlots } from "@/hooks/useBooking";
+import { useVerificationCase } from "@/hooks/useVerificationCase";
 
 interface Agent {
   id: string;
@@ -40,66 +43,52 @@ const Booking = () => {
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
-  const [isConfirmed, setIsConfirmed] = useState(false);
   const [countdown, setCountdown] = useState("");
 
-  // Mock agents data
-  const agents: Agent[] = [
-    {
-      id: "agent-1",
-      name: "Sarah Williams",
-      avatar: "",
-      rating: 4.9,
-      completedCalls: 1247,
-      availability: "available"
-    },
-    {
-      id: "agent-2",
-      name: "Michael Chen",
-      avatar: "",
-      rating: 4.8,
-      completedCalls: 982,
-      availability: "limited"
-    },
-    {
-      id: "agent-3",
-      name: "Emily Rodriguez",
-      avatar: "",
-      rating: 4.9,
-      completedCalls: 1563,
-      availability: "available"
-    },
-    {
-      id: "agent-4",
-      name: "David Kumar",
-      avatar: "",
-      rating: 4.7,
-      completedCalls: 856,
-      availability: "busy"
-    }
-  ];
+  // Fetch agents and booking data
+  const { data: agents = [], isLoading: agentsLoading } = useAgents();
+  const { data: verificationCase } = useVerificationCase();
+  const { data: bookedSlots = [], isLoading: slotsLoading } = useAvailableSlots(
+    selectedDate || new Date()
+  );
+  const createBooking = useCreateBooking();
+
+  const isConfirmed = !!verificationCase?.scheduled_at;
 
   // Generate time slots (9 AM - 6 PM, 30-minute intervals)
   const generateTimeSlots = (): TimeSlot[] => {
+    if (!selectedDate || agents.length === 0) return [];
+
     const slots: TimeSlot[] = [];
     const startHour = 9;
     const endHour = 18;
     
     for (let hour = startHour; hour < endHour; hour++) {
       for (let minute = 0; minute < 60; minute += 30) {
-        const time = format(new Date().setHours(hour, minute, 0, 0), "h:mm a");
-        // Randomly assign availability for demo
-        const available = Math.random() > 0.3;
-        const agentId = available ? agents[Math.floor(Math.random() * agents.length)].id : undefined;
+        const slotDate = setMinutes(setHours(new Date(selectedDate), hour), minute);
+        const time = format(slotDate, "h:mm a");
         
-        slots.push({ time, available, agentId });
+        // Check if this slot is booked
+        const isBooked = bookedSlots.some(booking => {
+          if (!booking.scheduled_at) return false;
+          const bookedDate = new Date(booking.scheduled_at);
+          return bookedDate.getHours() === hour && bookedDate.getMinutes() === minute;
+        });
+
+        // Assign random agent for available slots
+        const availableAgents = agents.filter(a => a.availability !== 'busy');
+        const agentId = !isBooked && availableAgents.length > 0
+          ? availableAgents[Math.floor(Math.random() * availableAgents.length)].id
+          : undefined;
+        
+        slots.push({ time, available: !isBooked, agentId });
       }
     }
     
     return slots;
   };
 
-  const [timeSlots] = useState<TimeSlot[]>(generateTimeSlots());
+  const timeSlots = generateTimeSlots();
 
   // Disable dates before today and after 30 days
   const disabledDates = (date: Date) => {
@@ -110,7 +99,7 @@ const Booking = () => {
   };
 
   // Handle booking confirmation
-  const handleConfirmBooking = () => {
+  const handleConfirmBooking = async () => {
     if (!selectedDate || !selectedTime || !selectedAgent) {
       toast({
         title: "Missing information",
@@ -120,27 +109,43 @@ const Booking = () => {
       return;
     }
 
-    setIsConfirmed(true);
-    toast({
-      title: "Appointment booked!",
-      description: `Your video call is scheduled with ${selectedAgent.name}`,
+    // Parse time and create scheduled datetime
+    const [time, period] = selectedTime.split(" ");
+    const [hoursStr, minutesStr] = time.split(":");
+    let hour = parseInt(hoursStr);
+    if (period === "PM" && hour !== 12) hour += 12;
+    if (period === "AM" && hour === 12) hour = 0;
+
+    const scheduledAt = setMinutes(setHours(new Date(selectedDate), hour), parseInt(minutesStr));
+
+    await createBooking.mutateAsync({
+      scheduledAt,
+      agentId: selectedAgent.id
     });
   };
 
+  // Set selected agent from verification case
+  useEffect(() => {
+    if (verificationCase?.scheduled_at && verificationCase?.agent_id) {
+      const scheduledDate = new Date(verificationCase.scheduled_at);
+      setSelectedDate(scheduledDate);
+      setSelectedTime(format(scheduledDate, "h:mm a"));
+      
+      // Find and set the agent
+      const agent = agents.find(a => a.id === verificationCase.agent_id);
+      if (agent) {
+        setSelectedAgent(agent);
+      }
+    }
+  }, [verificationCase, agents]);
+
   // Countdown timer
   useEffect(() => {
-    if (!isConfirmed || !selectedDate || !selectedTime) return;
+    if (!isConfirmed || !verificationCase?.scheduled_at) return;
+
+    const appointmentDate = new Date(verificationCase.scheduled_at);
 
     const interval = setInterval(() => {
-      const [time, period] = selectedTime.split(" ");
-      const [hoursStr, minutesStr] = time.split(":");
-      let appointmentHour = parseInt(hoursStr);
-      if (period === "PM" && appointmentHour !== 12) appointmentHour += 12;
-      if (period === "AM" && appointmentHour === 12) appointmentHour = 0;
-
-      const appointmentDate = new Date(selectedDate);
-      appointmentDate.setHours(appointmentHour, parseInt(minutesStr), 0, 0);
-
       const now = new Date();
       const diff = appointmentDate.getTime() - now.getTime();
 
@@ -165,7 +170,7 @@ const Booking = () => {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isConfirmed, selectedDate, selectedTime]);
+  }, [isConfirmed, verificationCase]);
 
   // Get agent by time slot
   const getAgentForSlot = (slot: TimeSlot) => {
@@ -185,7 +190,10 @@ const Booking = () => {
     }
   }, [selectedTime]);
 
-  if (isConfirmed) {
+  if (isConfirmed && verificationCase?.scheduled_at) {
+    const scheduledDate = new Date(verificationCase.scheduled_at);
+    const agent = agents.find(a => a.id === verificationCase.agent_id);
+
     return (
       <div className="min-h-screen bg-gradient-to-br from-background to-secondary flex items-center justify-center p-4">
         <Card className="max-w-2xl w-full p-8 shadow-elevated animate-fade-in">
@@ -205,16 +213,16 @@ const Booking = () => {
                   <div className="flex items-center gap-3">
                     <Avatar className="h-16 w-16 border-2 border-primary-foreground/20">
                       <AvatarFallback className="bg-primary-foreground/10 text-primary-foreground text-lg">
-                        {selectedAgent?.name.split(' ').map(n => n[0]).join('')}
+                        {agent?.name.split(' ').map(n => n[0]).join('')}
                       </AvatarFallback>
                     </Avatar>
                     <div className="text-left">
-                      <p className="font-semibold text-lg">{selectedAgent?.name}</p>
+                      <p className="font-semibold text-lg">{agent?.name}</p>
                       <div className="flex items-center gap-1 text-sm opacity-90">
                         <Star className="h-4 w-4 fill-current" />
-                        <span>{selectedAgent?.rating}</span>
+                        <span>{agent?.rating}</span>
                         <span className="mx-1">•</span>
-                        <span>{selectedAgent?.completedCalls} calls</span>
+                        <span>{agent?.completedCalls} calls</span>
                       </div>
                     </div>
                   </div>
@@ -225,14 +233,14 @@ const Booking = () => {
                     <p className="text-sm opacity-75 mb-1">Date</p>
                     <p className="font-semibold flex items-center gap-2">
                       <CalendarIcon className="h-4 w-4" />
-                      {selectedDate && format(selectedDate, "MMM dd, yyyy")}
+                      {format(scheduledDate, "MMM dd, yyyy")}
                     </p>
                   </div>
                   <div>
                     <p className="text-sm opacity-75 mb-1">Time</p>
                     <p className="font-semibold flex items-center gap-2">
                       <Clock className="h-4 w-4" />
-                      {selectedTime}
+                      {format(scheduledDate, "h:mm a")}
                     </p>
                   </div>
                 </div>
@@ -246,8 +254,8 @@ const Booking = () => {
 
               {/* Booking ID */}
               <div className="p-4 bg-muted rounded-lg">
-                <p className="text-sm text-muted-foreground mb-1">Booking Reference</p>
-                <p className="font-mono font-semibold">#BK-{Date.now().toString().slice(-8)}</p>
+                <p className="text-sm text-muted-foreground mb-1">Application ID</p>
+                <p className="font-mono font-semibold">{verificationCase?.application_id}</p>
               </div>
             </div>
 
@@ -279,6 +287,17 @@ const Booking = () => {
             </Card>
           </div>
         </Card>
+      </div>
+    );
+  }
+
+  if (agentsLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+          <p className="text-muted-foreground">Loading agents...</p>
+        </div>
       </div>
     );
   }
@@ -391,6 +410,11 @@ const Booking = () => {
               <div className="text-center py-12 text-muted-foreground">
                 <Clock className="h-12 w-12 mx-auto mb-3 opacity-50" />
                 <p>Please select a date first</p>
+              </div>
+            ) : slotsLoading ? (
+              <div className="text-center py-12 text-muted-foreground">
+                <Loader2 className="h-8 w-8 mx-auto mb-3 animate-spin" />
+                <p>Loading available times...</p>
               </div>
             ) : (
               <div className="space-y-2 max-h-[500px] overflow-y-auto">
@@ -509,9 +533,19 @@ const Booking = () => {
                   size="lg" 
                   className="w-full bg-primary hover:bg-primary/90"
                   onClick={handleConfirmBooking}
+                  disabled={createBooking.isPending}
                 >
-                  <CheckCircle className="h-5 w-5 mr-2" />
-                  Confirm Booking
+                  {createBooking.isPending ? (
+                    <>
+                      <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+                      Confirming...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="h-5 w-5 mr-2" />
+                      Confirm Booking
+                    </>
+                  )}
                 </Button>
 
                 {/* Note */}
