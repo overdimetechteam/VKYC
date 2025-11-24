@@ -18,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Search, Filter, Calendar, User, ExternalLink } from 'lucide-react';
+import { Search, Filter, Calendar, User, ExternalLink, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
@@ -116,6 +116,16 @@ const AgentCases = () => {
   return (
     <div className="container mx-auto py-6 space-y-6">
       {/* Header */}
+      <div className="flex items-center gap-4 mb-6">
+        <Button 
+          variant="ghost" 
+          size="sm"
+          onClick={() => navigate('/agent/dashboard')}
+        >
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back to Dashboard
+        </Button>
+      </div>
       <div>
         <h1 className="text-3xl font-bold mb-2">Case Management</h1>
         <p className="text-muted-foreground">

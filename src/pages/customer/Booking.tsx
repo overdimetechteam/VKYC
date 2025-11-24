@@ -72,7 +72,7 @@ const Booking = () => {
   // Helper function to check if agent has reached max bookings for the day
   const hasReachedMaxBookings = (agentId: string): boolean => {
     const settings = agentSettings.find(s => s.agent_id === agentId);
-    if (!settings) return false;
+    if (!settings) return true; // If no settings, don't show slots
 
     const agentBookingsToday = bookedSlots.filter(
       slot => slot.agentId === agentId
@@ -102,7 +102,7 @@ const Booking = () => {
 
   // Generate time slots based on agent schedules and settings
   const generateTimeSlots = (): TimeSlot[] => {
-    if (!selectedDate || agents.length === 0 || agentSchedules.length === 0) return [];
+    if (!selectedDate || agents.length === 0 || agentSchedules.length === 0 || agentSettings.length === 0) return [];
 
     const slots: TimeSlot[] = [];
     const generatedSlots = new Set<string>(); // Track unique time slots
@@ -112,7 +112,10 @@ const Booking = () => {
       const agent = agents.find(a => a.id === schedule.agent_id);
       const settings = agentSettings.find(s => s.agent_id === schedule.agent_id);
       
+      // Skip if agent not found, has no settings, or isn't accepting bookings
       if (!agent || !settings || !settings.is_accepting_bookings) return;
+      
+      // Check if agent has reached max bookings
       if (hasReachedMaxBookings(schedule.agent_id)) return;
 
       // Parse schedule times
