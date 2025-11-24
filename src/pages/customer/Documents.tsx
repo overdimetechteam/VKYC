@@ -23,6 +23,7 @@ import { useVerificationCase } from "@/hooks/useVerificationCase";
 import { useDocumentUpload } from "@/hooks/useDocumentUpload";
 import { useRealtimeDocuments } from "@/hooks/useRealtimeVerificationCase";
 import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 
 interface DocumentType {
   id: string;
@@ -76,6 +77,7 @@ const DOCUMENT_TYPES: DocumentType[] = [
 const Documents = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const { data: verificationCase, isLoading: caseLoading } = useVerificationCase();
   const { uploadDocument, uploadProgress, getDocumentUrl } = useDocumentUpload(verificationCase?.id);
@@ -159,8 +161,8 @@ const Documents = () => {
         description: "Document has been removed successfully",
       });
 
-      // Refetch case data
-      window.location.reload();
+      // Invalidate queries to refetch case data
+      queryClient.invalidateQueries({ queryKey: ['verification-case'] });
     } catch (error: any) {
       toast({
         title: "Delete failed",

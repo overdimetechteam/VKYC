@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { toast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 
 interface Agent {
   id: string;
@@ -151,16 +151,13 @@ export const useCreateBooking = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['verification-case'] });
-      toast({
-        title: "Appointment booked!",
+      toast.success("Appointment booked!", {
         description: "Your video verification call has been scheduled",
       });
     },
     onError: (error) => {
-      toast({
-        title: "Booking failed",
+      toast.error("Booking failed", {
         description: error.message,
-        variant: "destructive"
       });
     }
   });
