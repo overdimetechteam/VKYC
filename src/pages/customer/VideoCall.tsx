@@ -20,12 +20,15 @@ import {
   Clock,
   FileText,
   AlertCircle,
-  User
+  User,
+  Loader2
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import Webcam from "react-webcam";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
+import { useVerificationCase } from "@/hooks/useVerificationCase";
+import { useWebRTCSignaling } from "@/hooks/useWebRTCSignaling";
 
 interface Question {
   id: string;
@@ -40,7 +43,11 @@ type LivenessStep = "look" | "blink" | "left" | "right" | "smile" | "complete";
 const CustomerVideoCall = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const webcamRef = useRef<Webcam>(null);
+  const { user } = useAuth();
+  const { data: verificationCase } = useVerificationCase();
+  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  
   const [isMicOn, setIsMicOn] = useState(true);
   const [isVideoOn, setIsVideoOn] = useState(true);
   const [callDuration, setCallDuration] = useState(0);
@@ -49,6 +56,53 @@ const CustomerVideoCall = () => {
   const [livenessProgress, setLivenessProgress] = useState(0);
   const [faceMatchScore, setFaceMatchScore] = useState(0);
   const [verificationComplete, setVerificationComplete] = useState(false);
+
+  // WebRTC connection
+  const {
+    localStream,
+    remoteStream,
+    connectionState,
+    startCall,
+    endCall,
+    toggleVideo: toggleVideoStream,
+    toggleAudio: toggleAudioStream
+  } = useWebRTCSignaling(
+    verificationCase?.id || '',
+    verificationCase?.agent_id || ''
+  );
+
+  // Attach streams to video elements
+  useEffect(() => {
+    if (localStream && localVideoRef.current) {
+      localVideoRef.current.srcObject = localStream;
+      console.log('Local stream attached');
+    }
+  }, [localStream]);
+
+  useEffect(() => {
+    if (remoteStream && remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = remoteStream;
+      console.log('Remote stream attached');
+    }
+  }, [remoteStream]);
+
+  // Auto-start call when component mounts
+  useEffect(() => {
+    if (verificationCase?.id && verificationCase?.agent_id) {
+      startCall().catch(error => {
+        console.error('Failed to start call:', error);
+        toast({
+          title: "Connection Error",
+          description: "Failed to connect to the verification call",
+          variant: "destructive"
+        });
+      });
+    }
+
+    return () => {
+      endCall();
+    };
+  }, [verificationCase?.id, verificationCase?.agent_id]);
 
   // Mock questionnaire
   const [questions, setQuestions] = useState<Question[]>([
@@ -131,23 +185,28 @@ const CustomerVideoCall = () => {
   };
 
   const handleToggleMic = () => {
-    setIsMicOn(!isMicOn);
+    const newState = !isMicOn;
+    setIsMicOn(newState);
+    toggleAudioStream(newState);
     toast({
-      title: isMicOn ? "Microphone muted" : "Microphone unmuted",
+      title: newState ? "Microphone unmuted" : "Microphone muted",
       duration: 2000
     });
   };
 
   const handleToggleVideo = () => {
-    setIsVideoOn(!isVideoOn);
+    const newState = !isVideoOn;
+    setIsVideoOn(newState);
+    toggleVideoStream(newState);
     toast({
-      title: isVideoOn ? "Camera off" : "Camera on",
+      title: newState ? "Camera on" : "Camera off",
       duration: 2000
     });
   };
 
   const handleEndCall = () => {
     if (confirm("Are you sure you want to end this call?")) {
+      endCall();
       toast({
         title: "Call ended",
         description: `Thank you for completing your verification`,
@@ -228,6 +287,18 @@ const CustomerVideoCall = () => {
 
   const currentQuestion = currentQuestionIndex !== null ? questions[currentQuestionIndex] : null;
 
+  if (!verificationCase?.id || !verificationCase?.agent_id) {
+    return (
+      <div className="h-screen flex items-center justify-center">
+        <Card className="p-8 text-center">
+          <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+          <h3 className="font-semibold mb-2">Setting up video call...</h3>
+          <p className="text-sm text-muted-foreground">Please wait while we connect you to your agent</p>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
       {/* Top Bar */}
@@ -252,31 +323,34 @@ const CustomerVideoCall = () => {
       <div className="flex-1 flex overflow-hidden">
         {/* Main Video Area */}
         <div className="flex-1 bg-black relative flex items-center justify-center">
-          {/* Agent Video Feed */}
-          <div className="w-full h-full bg-gradient-to-br from-gray-900 to-black flex items-center justify-center">
-            <Webcam
-              audio={false}
-              screenshotFormat="image/jpeg"
-              className="w-full h-full object-cover"
-              mirrored={false}
-            />
-            
-            {/* Agent Info Overlay */}
+          {/* Remote Video Feed (Agent) */}
+          <video
+            ref={remoteVideoRef}
+            autoPlay
+            playsInline
+            className="w-full h-full object-cover"
+          />
+          
+          {remoteStream && (
             <div className="absolute top-4 left-4 bg-black/50 backdrop-blur-sm px-4 py-2 rounded-lg">
-              <p className="text-white font-medium">Sarah Williams</p>
-              <p className="text-xs text-white/70">Verification Agent</p>
+              <p className="text-white font-medium">Agent</p>
+              <p className="text-xs text-white/70">
+                {connectionState === 'connected' ? 'Connected' : 'Connecting...'}
+              </p>
             </div>
+          )}
 
-            {/* Self View (PiP) */}
-            <div className="absolute bottom-4 right-4 w-48 h-36 bg-gray-800 rounded-lg overflow-hidden border-2 border-white/20">
-              <Webcam
-                ref={webcamRef}
-                audio={false}
-                className="w-full h-full object-cover"
-                mirrored={true}
-              />
-              <div className="absolute bottom-2 left-2 text-xs text-white">Your Video</div>
-            </div>
+          {/* Local View (PiP) */}
+          <div className="absolute bottom-4 right-4 w-48 h-36 bg-gray-800 rounded-lg overflow-hidden border-2 border-white/20">
+            <video
+              ref={localVideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full object-cover mirror"
+            />
+            <div className="absolute bottom-2 left-2 text-xs text-white">Your Video</div>
+          </div>
 
             {/* Face Verification Overlay */}
             {showFaceVerification && (
@@ -294,10 +368,12 @@ const CustomerVideoCall = () => {
                     
                     {/* Webcam in circle */}
                     <div className="absolute inset-0 rounded-full overflow-hidden">
-                      <Webcam
-                        audio={false}
-                        className="w-full h-full object-cover"
-                        mirrored={true}
+                      <video
+                        ref={localVideoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        className="w-full h-full object-cover mirror"
                       />
                     </div>
 
@@ -342,16 +418,24 @@ const CustomerVideoCall = () => {
               </div>
             )}
 
-            {/* Network Quality */}
+            {/* Connection Status */}
             <div className="absolute top-4 right-4 flex items-center gap-2 bg-black/50 backdrop-blur-sm px-3 py-2 rounded-lg">
               <div className="flex gap-1">
-                <div className="w-1 h-3 bg-success rounded-full" />
-                <div className="w-1 h-3 bg-success rounded-full" />
-                <div className="w-1 h-3 bg-success rounded-full" />
+                <div className={cn(
+                  "w-1 h-3 rounded-full",
+                  connectionState === 'connected' ? 'bg-success' : 'bg-warning'
+                )} />
+                <div className={cn(
+                  "w-1 h-3 rounded-full",
+                  connectionState === 'connected' ? 'bg-success' : 'bg-muted'
+                )} />
+                <div className={cn(
+                  "w-1 h-3 rounded-full",
+                  connectionState === 'connected' ? 'bg-success' : 'bg-muted'
+                )} />
               </div>
-              <span className="text-xs text-white">Good</span>
+              <span className="text-xs text-white capitalize">{connectionState}</span>
             </div>
-          </div>
 
           {/* Control Bar */}
           <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-background/95 backdrop-blur-sm px-6 py-4 rounded-full shadow-elevated">
