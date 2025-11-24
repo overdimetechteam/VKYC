@@ -17,9 +17,9 @@ import {
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { format, addDays, setHours, setMinutes } from "date-fns";
+import { format, addDays, setHours, setMinutes, isBefore, isAfter } from "date-fns";
 import { cn } from "@/lib/utils";
-import { useAgents, useCreateBooking, useAvailableSlots } from "@/hooks/useBooking";
+import { useAgents, useCreateBooking, useAvailableSlots, useAgentSchedulesForDate, useAgentSettings } from "@/hooks/useBooking";
 import { useVerificationCase } from "@/hooks/useVerificationCase";
 import { useRealtimeVerificationCase } from "@/hooks/useRealtimeVerificationCase";
 
@@ -52,6 +52,10 @@ const Booking = () => {
   const { data: bookedSlots = [], isLoading: slotsLoading } = useAvailableSlots(
     selectedDate || new Date()
   );
+  const { data: agentSchedules = [], isLoading: schedulesLoading } = useAgentSchedulesForDate(
+    selectedDate || new Date()
+  );
+  const { data: agentSettings = [], isLoading: settingsLoading } = useAgentSettings();
   const createBooking = useCreateBooking();
 
   // Enable real-time updates
@@ -59,40 +63,105 @@ const Booking = () => {
 
   const isConfirmed = !!verificationCase?.scheduled_at;
 
-  // Generate time slots (9 AM - 6 PM, 30-minute intervals)
+  // Helper function to parse time string to minutes
+  const timeToMinutes = (time: string): number => {
+    const [hours, minutes] = time.split(':').map(Number);
+    return hours * 60 + minutes;
+  };
+
+  // Helper function to check if agent has reached max bookings for the day
+  const hasReachedMaxBookings = (agentId: string): boolean => {
+    const settings = agentSettings.find(s => s.agent_id === agentId);
+    if (!settings) return false;
+
+    const agentBookingsToday = bookedSlots.filter(
+      slot => slot.agentId === agentId
+    ).length;
+
+    return agentBookingsToday >= settings.max_bookings_per_day;
+  };
+
+  // Helper function to check if slot conflicts with break time
+  const isInBreakTime = (agentId: string, slotMinutes: number): boolean => {
+    const settings = agentSettings.find(s => s.agent_id === agentId);
+    if (!settings || settings.break_duration === 0) return false;
+
+    // Check if any booking exists within break_duration minutes before this slot
+    return bookedSlots.some(booking => {
+      if (booking.agentId !== agentId || !booking.scheduledAt) return false;
+      
+      const bookedDate = new Date(booking.scheduledAt);
+      const bookedMinutes = bookedDate.getHours() * 60 + bookedDate.getMinutes();
+      const slotDuration = settings.slot_duration;
+      
+      // Check if this slot is within break time after the booked slot
+      const breakEndMinutes = bookedMinutes + slotDuration + settings.break_duration;
+      return slotMinutes >= bookedMinutes && slotMinutes < breakEndMinutes;
+    });
+  };
+
+  // Generate time slots based on agent schedules and settings
   const generateTimeSlots = (): TimeSlot[] => {
-    if (!selectedDate || agents.length === 0) return [];
+    if (!selectedDate || agents.length === 0 || agentSchedules.length === 0) return [];
 
     const slots: TimeSlot[] = [];
-    const startHour = 9;
-    const endHour = 18;
-    
-    for (let hour = startHour; hour < endHour; hour++) {
-      for (let minute = 0; minute < 60; minute += 30) {
+    const generatedSlots = new Set<string>(); // Track unique time slots
+
+    // For each agent that has a schedule for this day
+    agentSchedules.forEach(schedule => {
+      const agent = agents.find(a => a.id === schedule.agent_id);
+      const settings = agentSettings.find(s => s.agent_id === schedule.agent_id);
+      
+      if (!agent || !settings || !settings.is_accepting_bookings) return;
+      if (hasReachedMaxBookings(schedule.agent_id)) return;
+
+      // Parse schedule times
+      const startMinutes = timeToMinutes(schedule.start_time);
+      const endMinutes = timeToMinutes(schedule.end_time);
+      const slotDuration = settings.slot_duration;
+
+      // Generate slots for this agent's working hours
+      for (let minutes = startMinutes; minutes < endMinutes; minutes += slotDuration) {
+        const hour = Math.floor(minutes / 60);
+        const minute = minutes % 60;
+        
         const slotDate = setMinutes(setHours(new Date(selectedDate), hour), minute);
         const time = format(slotDate, "h:mm a");
-        
-        // Find which agents are booked at this time
-        const bookedAgentIds = bookedSlots
-          .filter(booking => {
-            if (!booking.scheduledAt) return false;
-            const bookedDate = new Date(booking.scheduledAt);
-            return bookedDate.getHours() === hour && bookedDate.getMinutes() === minute;
-          })
-          .map(b => b.agentId);
 
-        // Find first available agent for this slot
-        const availableAgent = agents.find(agent => !bookedAgentIds.includes(agent.id));
-        
-        slots.push({ 
-          time, 
-          available: !!availableAgent,
-          agentId: availableAgent?.id 
+        // Check if slot is in the past
+        if (isBefore(slotDate, new Date())) continue;
+
+        // Check if this agent is already booked at this time
+        const isAgentBooked = bookedSlots.some(booking => {
+          if (booking.agentId !== schedule.agent_id || !booking.scheduledAt) return false;
+          const bookedDate = new Date(booking.scheduledAt);
+          return bookedDate.getHours() === hour && bookedDate.getMinutes() === minute;
         });
+
+        // Check if slot is in break time
+        if (isInBreakTime(schedule.agent_id, minutes)) continue;
+
+        if (!isAgentBooked) {
+          // Add or update slot
+          const existingSlot = slots.find(s => s.time === time);
+          if (!existingSlot) {
+            slots.push({
+              time,
+              available: true,
+              agentId: schedule.agent_id
+            });
+            generatedSlots.add(time);
+          }
+        }
       }
-    }
-    
-    return slots;
+    });
+
+    // Sort slots by time
+    return slots.sort((a, b) => {
+      const [aHour, aMin] = a.time.split(':');
+      const [bHour, bMin] = b.time.split(':');
+      return timeToMinutes(`${aHour}:${aMin}`) - timeToMinutes(`${bHour}:${bMin}`);
+    });
   };
 
   const timeSlots = generateTimeSlots();
@@ -298,12 +367,12 @@ const Booking = () => {
     );
   }
 
-  if (agentsLoading) {
+  if (agentsLoading || schedulesLoading || settingsLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
-          <p className="text-muted-foreground">Loading agents...</p>
+          <p className="text-muted-foreground">Loading booking system...</p>
         </div>
       </div>
     );
@@ -418,10 +487,16 @@ const Booking = () => {
                 <Clock className="h-12 w-12 mx-auto mb-3 opacity-50" />
                 <p>Please select a date first</p>
               </div>
-            ) : slotsLoading ? (
+            ) : slotsLoading || schedulesLoading ? (
               <div className="text-center py-12 text-muted-foreground">
                 <Loader2 className="h-8 w-8 mx-auto mb-3 animate-spin" />
                 <p>Loading available times...</p>
+              </div>
+            ) : timeSlots.length === 0 ? (
+              <div className="text-center py-12 text-muted-foreground">
+                <Clock className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                <p className="font-medium mb-1">No available time slots</p>
+                <p className="text-sm">All agents are fully booked for this day</p>
               </div>
             ) : (
               <div className="space-y-2 max-h-[500px] overflow-y-auto">

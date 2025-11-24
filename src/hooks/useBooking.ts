@@ -12,6 +12,23 @@ interface Agent {
   availability: "available" | "busy" | "limited";
 }
 
+interface AgentSchedule {
+  id: string;
+  agent_id: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  is_active: boolean;
+}
+
+interface AgentSettings {
+  agent_id: string;
+  slot_duration: number;
+  max_bookings_per_day: number;
+  break_duration: number;
+  is_accepting_bookings: boolean;
+}
+
 export const useAgents = () => {
   return useQuery({
     queryKey: ['agents'],
@@ -131,6 +148,42 @@ export const useCreateBooking = () => {
       toast.error("Booking failed", {
         description: error.message,
       });
+    }
+  });
+};
+
+// Fetch agent schedules for a specific date
+export const useAgentSchedulesForDate = (date: Date) => {
+  return useQuery({
+    queryKey: ['agent-schedules-for-date', date.toDateString()],
+    queryFn: async () => {
+      const dayOfWeek = date.getDay(); // 0 = Sunday, 6 = Saturday
+
+      const { data: schedules, error } = await supabase
+        .from('agent_schedules')
+        .select('*')
+        .eq('day_of_week', dayOfWeek)
+        .eq('is_active', true);
+
+      if (error) throw error;
+      return schedules as AgentSchedule[];
+    },
+    enabled: !!date
+  });
+};
+
+// Fetch agent settings
+export const useAgentSettings = () => {
+  return useQuery({
+    queryKey: ['all-agent-settings'],
+    queryFn: async () => {
+      const { data: settings, error } = await supabase
+        .from('agent_settings')
+        .select('*')
+        .eq('is_accepting_bookings', true);
+
+      if (error) throw error;
+      return settings as AgentSettings[];
     }
   });
 };
