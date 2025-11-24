@@ -21,6 +21,7 @@ import { format, addDays, setHours, setMinutes } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useAgents, useCreateBooking, useAvailableSlots } from "@/hooks/useBooking";
 import { useVerificationCase } from "@/hooks/useVerificationCase";
+import { useRealtimeVerificationCase } from "@/hooks/useRealtimeVerificationCase";
 
 interface Agent {
   id: string;
@@ -52,6 +53,9 @@ const Booking = () => {
     selectedDate || new Date()
   );
   const createBooking = useCreateBooking();
+
+  // Enable real-time updates
+  useRealtimeVerificationCase();
 
   const isConfirmed = !!verificationCase?.scheduled_at;
 

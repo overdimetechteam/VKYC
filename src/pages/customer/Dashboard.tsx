@@ -17,6 +17,7 @@ import {
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useVerificationCase, useCustomerProfile, calculateProgress } from "@/hooks/useVerificationCase";
+import { useRealtimeVerificationCase, useRealtimeDocuments } from "@/hooks/useRealtimeVerificationCase";
 import { format } from "date-fns";
 import { CreateVerificationCase } from "@/components/CreateVerificationCase";
 
@@ -24,6 +25,10 @@ const CustomerDashboard = () => {
   const { signOut } = useAuth();
   const { data: verificationCase, isLoading: caseLoading } = useVerificationCase();
   const { data: profile, isLoading: profileLoading } = useCustomerProfile();
+
+  // Enable real-time updates
+  useRealtimeVerificationCase();
+  useRealtimeDocuments();
 
   type VerificationStatus = "pending" | "in-progress" | "completed" | "rejected" | "approved";
   
