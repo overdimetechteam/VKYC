@@ -9,6 +9,7 @@ import AgentLogin from "./pages/AgentLogin";
 import OTPVerify from "./pages/customer/OTPVerify";
 import CustomerDashboard from "./pages/customer/Dashboard";
 import Documents from "./pages/customer/Documents";
+import Booking from "./pages/customer/Booking";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -26,6 +27,7 @@ const App = () => (
           <Route path="/customer/otp-verify" element={<OTPVerify />} />
           <Route path="/customer/dashboard" element={<CustomerDashboard />} />
           <Route path="/customer/documents" element={<Documents />} />
+          <Route path="/customer/booking" element={<Booking />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
