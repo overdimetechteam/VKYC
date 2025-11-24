@@ -77,34 +77,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
 
     if (error) throw error;
-
-    // Create profile
-    if (data.user) {
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .insert([
-          {
-            user_id: data.user.id,
-            email: email,
-            full_name: fullName,
-            phone: phone,
-          },
-        ]);
-
-      if (profileError) throw profileError;
-
-      // Assign customer role by default
-      const { error: roleError } = await supabase
-        .from('user_roles')
-        .insert([
-          {
-            user_id: data.user.id,
-            role: 'customer',
-          },
-        ]);
-
-      if (roleError) throw roleError;
-    }
+    
+    // Note: Profile and customer role are automatically created by database trigger (handle_new_user)
+    // No need to manually insert into profiles or user_roles tables
   };
 
   const signUpAgent = async (email: string, password: string, fullName: string, phone: string) => {
@@ -120,34 +95,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
 
     if (error) throw error;
-
-    // Create profile
-    if (data.user) {
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .insert([
-          {
-            user_id: data.user.id,
-            email: email,
-            full_name: fullName,
-            phone: phone,
-          },
-        ]);
-
-      if (profileError) throw profileError;
-
-      // Assign agent role
-      const { error: roleError } = await supabase
-        .from('user_roles')
-        .insert([
-          {
-            user_id: data.user.id,
-            role: 'agent',
-          },
-        ]);
-
-      if (roleError) throw roleError;
-    }
+    
+    // Note: Profile and customer role are automatically created by database trigger (handle_new_user)
+    // Agent signup now creates customer role by default - admin must manually upgrade to agent role
+    // This prevents unauthorized agent self-registration security vulnerability
   };
 
   const signIn = async (email: string, password: string) => {
