@@ -14,9 +14,6 @@ import {
   PhoneOff,
   Circle,
   CheckCircle,
-  Smile,
-  Eye,
-  MoveHorizontal,
   Clock,
   FileText,
   AlertCircle,
@@ -29,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { useVerificationCase } from "@/hooks/useVerificationCase";
 import { useWebRTCSignaling } from "@/hooks/useWebRTCSignaling";
+import { FaceVerification } from "@/components/FaceVerification";
 
 interface Question {
   id: string;
@@ -37,8 +35,6 @@ interface Question {
   options?: string[];
   answer?: string;
 }
-
-type LivenessStep = "look" | "blink" | "left" | "right" | "smile" | "complete";
 
 const CustomerVideoCall = () => {
   const navigate = useNavigate();
@@ -52,10 +48,8 @@ const CustomerVideoCall = () => {
   const [isVideoOn, setIsVideoOn] = useState(true);
   const [callDuration, setCallDuration] = useState(0);
   const [showFaceVerification, setShowFaceVerification] = useState(false);
-  const [livenessStep, setLivenessStep] = useState<LivenessStep>("look");
-  const [livenessProgress, setLivenessProgress] = useState(0);
-  const [faceMatchScore, setFaceMatchScore] = useState(0);
   const [verificationComplete, setVerificationComplete] = useState(false);
+  const [verificationResult, setVerificationResult] = useState<any>(null);
 
   // WebRTC connection
   const {
@@ -146,37 +140,16 @@ const CustomerVideoCall = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Liveness check simulation
-  useEffect(() => {
-    if (!showFaceVerification) return;
-
-    const steps: LivenessStep[] = ["look", "blink", "left", "right", "smile", "complete"];
-    const currentStepIndex = steps.indexOf(livenessStep);
-
-    if (currentStepIndex === steps.length - 1) {
-      // Complete
+  const handleVerificationComplete = (result: any) => {
+    setVerificationResult(result);
+    setVerificationComplete(result.passed);
+    
+    if (result.passed) {
       setTimeout(() => {
-        setFaceMatchScore(96);
-        setVerificationComplete(true);
-        toast({
-          title: "Verification complete!",
-          description: "Face verification passed successfully",
-        });
-        setTimeout(() => {
-          setShowFaceVerification(false);
-        }, 2000);
-      }, 1000);
-      return;
+        setShowFaceVerification(false);
+      }, 2000);
     }
-
-    const timer = setTimeout(() => {
-      const nextStep = steps[currentStepIndex + 1];
-      setLivenessStep(nextStep);
-      setLivenessProgress(((currentStepIndex + 1) / (steps.length - 1)) * 100);
-    }, 3000);
-
-    return () => clearTimeout(timer);
-  }, [livenessStep, showFaceVerification]);
+  };
 
   const formatDuration = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -217,9 +190,8 @@ const CustomerVideoCall = () => {
 
   const handleStartFaceVerification = () => {
     setShowFaceVerification(true);
-    setLivenessStep("look");
-    setLivenessProgress(0);
     setVerificationComplete(false);
+    setVerificationResult(null);
   };
 
   const handleAnswerQuestion = (questionId: string, answer: string) => {
@@ -244,46 +216,6 @@ const CustomerVideoCall = () => {
     }
   };
 
-  const getLivenessInstruction = () => {
-    switch (livenessStep) {
-      case "look":
-        return {
-          icon: Eye,
-          text: "Look directly at the camera",
-          description: "Keep your face centered in the circle"
-        };
-      case "blink":
-        return {
-          icon: Eye,
-          text: "Blink naturally",
-          description: "Close and open your eyes normally"
-        };
-      case "left":
-        return {
-          icon: MoveHorizontal,
-          text: "Turn your head left",
-          description: "Slowly turn your head to the left"
-        };
-      case "right":
-        return {
-          icon: MoveHorizontal,
-          text: "Turn your head right",
-          description: "Slowly turn your head to the right"
-        };
-      case "smile":
-        return {
-          icon: Smile,
-          text: "Smile naturally",
-          description: "Show a natural smile"
-        };
-      case "complete":
-        return {
-          icon: CheckCircle,
-          text: "Verification Complete!",
-          description: `Face match: ${faceMatchScore}%`
-        };
-    }
-  };
 
   const currentQuestion = currentQuestionIndex !== null ? questions[currentQuestionIndex] : null;
 
@@ -352,71 +284,13 @@ const CustomerVideoCall = () => {
             <div className="absolute bottom-2 left-2 text-xs text-white">Your Video</div>
           </div>
 
-            {/* Face Verification Overlay */}
-            {showFaceVerification && (
-              <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center animate-fade-in">
-                <div className="text-center space-y-6 max-w-md">
-                  {/* Face Detection Circle */}
-                  <div className="relative w-64 h-64 mx-auto">
-                    <div className={cn(
-                      "absolute inset-0 rounded-full border-4 transition-all duration-300",
-                      verificationComplete ? "border-success animate-pulse" : "border-primary"
-                    )}>
-                      <div className="absolute inset-4 rounded-full border-2 border-dashed border-primary/50" />
-                      <div className="absolute inset-8 rounded-full border border-primary/30" />
-                    </div>
-                    
-                    {/* Webcam in circle */}
-                    <div className="absolute inset-0 rounded-full overflow-hidden">
-                      <video
-                        ref={localVideoRef}
-                        autoPlay
-                        playsInline
-                        muted
-                        className="w-full h-full object-cover mirror"
-                      />
-                    </div>
-
-                    {/* Success Checkmark */}
-                    {verificationComplete && (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <CheckCircle className="h-24 w-24 text-success animate-scale-in" />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Instructions */}
-                  <Card className="p-6 bg-background/95 backdrop-blur">
-                    <div className="flex items-center justify-center gap-3 mb-4">
-                      {(() => {
-                        const instruction = getLivenessInstruction();
-                        const Icon = instruction.icon;
-                        return (
-                          <>
-                            <Icon className={cn(
-                              "h-8 w-8",
-                              verificationComplete ? "text-success" : "text-primary"
-                            )} />
-                            <h3 className="text-xl font-semibold">{instruction.text}</h3>
-                          </>
-                        );
-                      })()}
-                    </div>
-                    <p className="text-muted-foreground">
-                      {getLivenessInstruction().description}
-                    </p>
-
-                    {/* Progress */}
-                    <div className="mt-4">
-                      <Progress value={livenessProgress} className="h-2" />
-                      <p className="text-xs text-muted-foreground text-center mt-2">
-                        {Math.round(livenessProgress)}% Complete
-                      </p>
-                    </div>
-                  </Card>
-                </div>
-              </div>
-            )}
+          {/* Face Verification Component */}
+          {showFaceVerification && localStream && (
+            <FaceVerification
+              videoStream={localStream}
+              onVerificationComplete={handleVerificationComplete}
+            />
+          )}
 
             {/* Connection Status */}
             <div className="absolute top-4 right-4 flex items-center gap-2 bg-black/50 backdrop-blur-sm px-3 py-2 rounded-lg">
@@ -508,14 +382,14 @@ const CustomerVideoCall = () => {
               </Card>
             )}
 
-            {verificationComplete && (
+            {verificationComplete && verificationResult && (
               <Card className="p-4 bg-success/10 border-success/20">
                 <div className="flex items-center gap-3 mb-2">
                   <CheckCircle className="h-5 w-5 text-success" />
                   <h3 className="font-semibold text-success">Verification Complete</h3>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Face match: {faceMatchScore}% • All checks passed
+                  Liveness: {verificationResult.livenessScore}% • Face match: {verificationResult.matchScore}%
                 </p>
               </Card>
             )}
