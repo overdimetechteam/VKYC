@@ -37,7 +37,7 @@ interface DocumentType {
 
 const DOCUMENT_TYPES: DocumentType[] = [
   {
-    id: "national_id",
+    id: "national-id",
     title: "National ID Card",
     description: "Front and back of your ID card",
     icon: FileText,
@@ -55,7 +55,7 @@ const DOCUMENT_TYPES: DocumentType[] = [
     acceptedFormats: ["image/jpeg", "image/png", "application/pdf"],
   },
   {
-    id: "proof_of_address",
+    id: "proof-address",
     title: "Proof of Address",
     description: "Utility bill or bank statement (less than 3 months old)",
     icon: FileText,
