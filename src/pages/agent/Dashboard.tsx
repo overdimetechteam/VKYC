@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTodaySchedule, useActiveCases, useCustomerQueue, useAgentStats } from "@/hooks/useAgentDashboard";
 import { useCustomerProfile } from "@/hooks/useVerificationCase";
+import { useRealtimeAgentUpdates } from "@/hooks/useRealtimeAgentUpdates";
 
 const AgentDashboard = () => {
   const [selectedTab, setSelectedTab] = useState("today");
@@ -39,6 +40,9 @@ const AgentDashboard = () => {
   const { data: activeCases = [], isLoading: casesLoading } = useActiveCases();
   const { data: queueCustomers = [], isLoading: queueLoading } = useCustomerQueue();
   const { data: stats, isLoading: statsLoading } = useAgentStats();
+
+  // Enable real-time updates for agents
+  useRealtimeAgentUpdates();
 
   const isLoading = scheduleLoading || casesLoading || queueLoading || statsLoading;
 

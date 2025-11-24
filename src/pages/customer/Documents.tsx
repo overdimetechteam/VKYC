@@ -21,6 +21,7 @@ import { useDropzone } from "react-dropzone";
 import { useAuth } from "@/contexts/AuthContext";
 import { useVerificationCase } from "@/hooks/useVerificationCase";
 import { useDocumentUpload } from "@/hooks/useDocumentUpload";
+import { useRealtimeDocuments } from "@/hooks/useRealtimeVerificationCase";
 import { supabase } from "@/integrations/supabase/client";
 
 interface DocumentType {
@@ -80,6 +81,9 @@ const Documents = () => {
   const { uploadDocument, uploadProgress, getDocumentUrl } = useDocumentUpload(verificationCase?.id);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewFileName, setPreviewFileName] = useState<string>("");
+
+  // Enable real-time updates for documents
+  useRealtimeDocuments();
 
   useEffect(() => {
     if (!caseLoading && !verificationCase) {
