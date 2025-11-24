@@ -223,7 +223,7 @@ const AgentDashboard = () => {
                               <span className="text-sm font-medium">In Call</span>
                             </div>
                             <Button size="sm" className="bg-primary hover:bg-primary/90" asChild>
-                              <Link to="/agent/video-call">
+                              <Link to={`/agent/video-call/${caseItem.id}`}>
                                 <Video className="h-4 w-4 mr-1" />
                                 Resume
                               </Link>
@@ -334,7 +334,7 @@ const AgentDashboard = () => {
                                 disabled={status === "completed"}
                                 asChild
                               >
-                                <Link to="/agent/video-call">
+                                <Link to={`/agent/video-call/${caseItem.id}`}>
                                   <Video className="h-4 w-4 mr-1" />
                                   Join Call
                                 </Link>
@@ -409,7 +409,7 @@ const AgentDashboard = () => {
                           </div>
                         </div>
                         <Button size="sm" variant="outline" className="w-full mt-2" asChild>
-                          <Link to={`/agent/cases/${caseItem.id}`}>
+                          <Link to={`/agent/video-call/${caseItem.id}`}>
                             <Phone className="h-3 w-3 mr-1" />
                             Start Call
                           </Link>
