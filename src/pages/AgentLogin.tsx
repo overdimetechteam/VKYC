@@ -23,14 +23,23 @@ const AgentLogin = () => {
     try {
       await signIn(email, password);
       
-      // Wait a bit for role to be fetched
+      // Wait for role to be fetched and verify
       setTimeout(() => {
-        toast({
-          title: "Login successful",
-          description: "Welcome to Agent Dashboard",
-        });
-        navigate("/agent/dashboard");
-      }, 500);
+        if (userRole === 'agent' || userRole === 'admin' || userRole === 'supervisor') {
+          toast({
+            title: "Login successful",
+            description: "Welcome to Agent Dashboard",
+          });
+          navigate("/agent/dashboard");
+        } else {
+          toast({
+            title: "Access denied",
+            description: "You don't have agent privileges. Please contact an administrator.",
+            variant: "destructive",
+          });
+          setIsLoading(false);
+        }
+      }, 1000);
     } catch (error: any) {
       toast({
         title: "Login failed",

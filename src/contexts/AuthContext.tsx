@@ -8,7 +8,7 @@ interface AuthContextType {
   loading: boolean;
   signUp: (email: string, password: string, fullName: string, phone: string) => Promise<void>;
   signUpAgent: (email: string, password: string, fullName: string, phone: string) => Promise<void>;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<any>;
   signOut: () => Promise<void>;
   userRole: string | null;
 }
@@ -151,12 +151,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
     if (error) throw error;
+    
+    // Fetch user role immediately after sign in
+    if (data.user) {
+      await fetchUserRole(data.user.id);
+    }
+    
+    return data;
   };
 
   const signOut = async () => {
