@@ -120,6 +120,10 @@ All colors MUST be HSL.
   .shadow-elevated {
     box-shadow: var(--shadow-elevated);
   }
+
+  .mirror {
+    transform: scaleX(-1);
+  }
 }
 
 @keyframes fade-in {
