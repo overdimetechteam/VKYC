@@ -18,6 +18,7 @@ import AgentDashboard from "./pages/agent/Dashboard";
 import AgentVideoCall from "./pages/agent/VideoCall";
 import AgentCases from "./pages/agent/Cases";
 import CaseDetails from "./pages/agent/CaseDetails";
+import AgentManagement from "./pages/admin/AgentManagement";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -96,6 +97,14 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={['agent', 'admin']}>
                   <CaseDetails />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/admin/agents" 
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AgentManagement />
                 </ProtectedRoute>
               } 
             />
