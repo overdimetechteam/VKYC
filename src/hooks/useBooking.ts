@@ -144,13 +144,14 @@ export const useAvailableSlots = (date: Date, agentId?: string) => {
       const endOfDay = new Date(date);
       endOfDay.setHours(23, 59, 59, 999);
 
-      // Fetch all booked slots for the date
+      // Fetch all booked slots for the date (and optionally for specific agent)
       let query = supabase
         .from('verification_cases')
         .select('scheduled_at, agent_id')
         .gte('scheduled_at', startOfDay.toISOString())
         .lte('scheduled_at', endOfDay.toISOString())
-        .not('scheduled_at', 'is', null);
+        .not('scheduled_at', 'is', null)
+        .in('status', ['pending', 'scheduled', 'in-progress']); // Only count active bookings
 
       if (agentId) {
         query = query.eq('agent_id', agentId);
@@ -160,7 +161,11 @@ export const useAvailableSlots = (date: Date, agentId?: string) => {
 
       if (error) throw error;
 
-      return bookedSlots || [];
+      // Return array of booked slot times with their agent IDs
+      return (bookedSlots || []).map(slot => ({
+        scheduledAt: slot.scheduled_at,
+        agentId: slot.agent_id
+      }));
     },
     enabled: !!date
   });

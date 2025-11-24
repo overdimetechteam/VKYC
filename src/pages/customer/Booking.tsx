@@ -72,20 +72,23 @@ const Booking = () => {
         const slotDate = setMinutes(setHours(new Date(selectedDate), hour), minute);
         const time = format(slotDate, "h:mm a");
         
-        // Check if this slot is booked
-        const isBooked = bookedSlots.some(booking => {
-          if (!booking.scheduled_at) return false;
-          const bookedDate = new Date(booking.scheduled_at);
-          return bookedDate.getHours() === hour && bookedDate.getMinutes() === minute;
-        });
+        // Find which agents are booked at this time
+        const bookedAgentIds = bookedSlots
+          .filter(booking => {
+            if (!booking.scheduledAt) return false;
+            const bookedDate = new Date(booking.scheduledAt);
+            return bookedDate.getHours() === hour && bookedDate.getMinutes() === minute;
+          })
+          .map(b => b.agentId);
 
-        // Assign random agent for available slots
-        const availableAgents = agents.filter(a => a.availability !== 'busy');
-        const agentId = !isBooked && availableAgents.length > 0
-          ? availableAgents[Math.floor(Math.random() * availableAgents.length)].id
-          : undefined;
+        // Find first available agent for this slot
+        const availableAgent = agents.find(agent => !bookedAgentIds.includes(agent.id));
         
-        slots.push({ time, available: !isBooked, agentId });
+        slots.push({ 
+          time, 
+          available: !!availableAgent,
+          agentId: availableAgent?.id 
+        });
       }
     }
     
