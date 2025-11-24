@@ -102,6 +102,12 @@ const AgentDashboard = () => {
                 Cases
               </Button>
             </Link>
+            <Link to="/agent/schedule">
+              <Button variant="outline" size="sm">
+                <Calendar className="h-4 w-4 mr-2" />
+                Manage Schedule
+              </Button>
+            </Link>
             {userRole === 'admin' && (
               <Link to="/admin/agents">
                 <Button variant="outline" size="sm">

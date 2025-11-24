@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { useAgents, useCreateBooking, useAvailableSlots, useAgentSchedulesForDate, useAgentSettings } from "@/hooks/useBooking";
 import { useVerificationCase } from "@/hooks/useVerificationCase";
 import { useRealtimeVerificationCase } from "@/hooks/useRealtimeVerificationCase";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Agent {
   id: string;
@@ -49,17 +50,61 @@ const Booking = () => {
   // Fetch agents and booking data
   const { data: agents = [], isLoading: agentsLoading } = useAgents();
   const { data: verificationCase } = useVerificationCase();
-  const { data: bookedSlots = [], isLoading: slotsLoading } = useAvailableSlots(
+  const { data: bookedSlots = [], isLoading: slotsLoading, refetch: refetchSlots } = useAvailableSlots(
     selectedDate || new Date()
   );
-  const { data: agentSchedules = [], isLoading: schedulesLoading } = useAgentSchedulesForDate(
+  const { data: agentSchedules = [], isLoading: schedulesLoading, refetch: refetchSchedules } = useAgentSchedulesForDate(
     selectedDate || new Date()
   );
-  const { data: agentSettings = [], isLoading: settingsLoading } = useAgentSettings();
+  const { data: agentSettings = [], isLoading: settingsLoading, refetch: refetchSettings } = useAgentSettings();
   const createBooking = useCreateBooking();
 
-  // Enable real-time updates
+  // Enable real-time updates for verification case
   useRealtimeVerificationCase();
+
+  // Set up real-time subscription for schedule changes
+  useEffect(() => {
+    const channel = supabase
+      .channel('schedule-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'agent_schedules'
+        },
+        () => {
+          refetchSchedules();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'agent_settings'
+        },
+        () => {
+          refetchSettings();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'verification_cases'
+        },
+        () => {
+          refetchSlots();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [refetchSchedules, refetchSettings, refetchSlots]);
 
   const isConfirmed = !!verificationCase?.scheduled_at;
 
