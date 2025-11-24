@@ -17,6 +17,7 @@ import CustomerVideoCall from "./pages/customer/VideoCall";
 import AgentDashboard from "./pages/agent/Dashboard";
 import AgentVideoCall from "./pages/agent/VideoCall";
 import AgentCases from "./pages/agent/Cases";
+import AgentSchedule from "./pages/agent/Schedule";
 import CaseDetails from "./pages/agent/CaseDetails";
 import AgentManagement from "./pages/admin/AgentManagement";
 import NotFound from "./pages/NotFound";
@@ -101,17 +102,20 @@ const App = () => (
               } 
             />
             <Route 
+              path="/agent/schedule" 
+              element={
+                <ProtectedRoute allowedRoles={['agent', 'admin']}>
+                  <AgentSchedule />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
               path="/admin/agents" 
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
                   <AgentManagement />
                 </ProtectedRoute>
               } 
-            />
-            {/* Redirect old route to new admin panel */}
-            <Route 
-              path="/agent/schedule" 
-              element={<Navigate to="/admin/agents" replace />} 
             />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
