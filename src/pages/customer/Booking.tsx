@@ -108,9 +108,11 @@ const Booking = () => {
 
   const isConfirmed = !!verificationCase?.scheduled_at;
 
-  // Helper function to parse time string to minutes
+  // Helper function to parse time string to minutes (handles HH:MM or HH:MM:SS format)
   const timeToMinutes = (time: string): number => {
-    const [hours, minutes] = time.split(':').map(Number);
+    const parts = time.split(':').map(Number);
+    const hours = parts[0] || 0;
+    const minutes = parts[1] || 0;
     return hours * 60 + minutes;
   };
 
@@ -147,26 +149,60 @@ const Booking = () => {
 
   // Generate time slots based on agent schedules and settings
   const generateTimeSlots = (): TimeSlot[] => {
-    if (!selectedDate || agents.length === 0 || agentSchedules.length === 0 || agentSettings.length === 0) return [];
+    if (!selectedDate) return [];
+    
+    // If no agents or schedules, return empty but don't fail silently
+    if (agents.length === 0) {
+      console.log('No agents available');
+      return [];
+    }
+    
+    if (agentSchedules.length === 0) {
+      console.log('No agent schedules found for', selectedDate.toDateString());
+      return [];
+    }
+    
+    if (agentSettings.length === 0) {
+      console.log('No agent settings configured');
+      return [];
+    }
 
     const slots: TimeSlot[] = [];
     const generatedSlots = new Set<string>(); // Track unique time slots
+
+    console.log('Generating slots for', agentSchedules.length, 'schedules');
 
     // For each agent that has a schedule for this day
     agentSchedules.forEach(schedule => {
       const agent = agents.find(a => a.id === schedule.agent_id);
       const settings = agentSettings.find(s => s.agent_id === schedule.agent_id);
       
+      console.log('Processing schedule for agent:', schedule.agent_id, {
+        hasAgent: !!agent,
+        hasSettings: !!settings,
+        isAcceptingBookings: settings?.is_accepting_bookings,
+        startTime: schedule.start_time,
+        endTime: schedule.end_time
+      });
+      
       // Skip if agent not found, has no settings, or isn't accepting bookings
-      if (!agent || !settings || !settings.is_accepting_bookings) return;
+      if (!agent || !settings || !settings.is_accepting_bookings) {
+        console.log('Skipping agent:', schedule.agent_id, 'reason:', !agent ? 'no agent' : !settings ? 'no settings' : 'not accepting bookings');
+        return;
+      }
       
       // Check if agent has reached max bookings
-      if (hasReachedMaxBookings(schedule.agent_id)) return;
+      if (hasReachedMaxBookings(schedule.agent_id)) {
+        console.log('Agent reached max bookings:', schedule.agent_id);
+        return;
+      }
 
       // Parse schedule times
       const startMinutes = timeToMinutes(schedule.start_time);
       const endMinutes = timeToMinutes(schedule.end_time);
       const slotDuration = settings.slot_duration;
+
+      console.log('Generating slots from', schedule.start_time, 'to', schedule.end_time, 'with duration', slotDuration);
 
       // Generate slots for this agent's working hours
       for (let minutes = startMinutes; minutes < endMinutes; minutes += slotDuration) {
@@ -205,14 +241,19 @@ const Booking = () => {
     });
 
     // Sort slots by time
-    return slots.sort((a, b) => {
+    const sortedSlots = slots.sort((a, b) => {
       const [aHour, aMin] = a.time.split(':');
       const [bHour, bMin] = b.time.split(':');
       return timeToMinutes(`${aHour}:${aMin}`) - timeToMinutes(`${bHour}:${bMin}`);
     });
+    
+    console.log('Generated', sortedSlots.length, 'available slots');
+    return sortedSlots;
   };
 
   const timeSlots = generateTimeSlots();
+  
+  console.log('Available time slots:', timeSlots);
 
   // Disable dates before today and after 30 days
   const disabledDates = (date: Date) => {
@@ -543,8 +584,17 @@ const Booking = () => {
             ) : timeSlots.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <Clock className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p className="font-medium mb-1">No available time slots</p>
-                <p className="text-sm">All agents are fully booked for this day</p>
+                <p className="font-medium mb-2">No available time slots</p>
+                <p className="text-sm mb-1">
+                  {agentSchedules.length === 0 
+                    ? 'No agents have set their schedules for this day yet.'
+                    : agentSettings.length === 0 
+                    ? 'Agent booking settings are not configured.'
+                    : 'All slots are booked or agents are not accepting bookings.'}
+                </p>
+                <p className="text-xs mt-2 opacity-75">
+                  Try selecting a different date or check back later.
+                </p>
               </div>
             ) : (
               <div className="space-y-2 max-h-[500px] overflow-y-auto">
