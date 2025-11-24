@@ -105,7 +105,10 @@ const AgentLogin = () => {
         </Card>
 
         <p className="text-center text-sm text-muted-foreground mt-6">
-          Need access? Contact your system administrator
+          Don't have an account?{" "}
+          <Link to="/agent-signup" className="text-primary hover:underline">
+            Register as Agent
+          </Link>
         </p>
       </div>
     </div>
