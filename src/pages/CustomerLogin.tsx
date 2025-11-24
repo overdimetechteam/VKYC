@@ -27,18 +27,21 @@ const CustomerLogin = () => {
     
     try {
       await signIn(loginEmail, loginPassword);
-      toast({
-        title: "Login successful",
-        description: "Welcome back to SecureKYC",
-      });
-      navigate("/customer/dashboard");
+      
+      // Brief delay to ensure role is fetched
+      setTimeout(() => {
+        toast({
+          title: "Login successful",
+          description: "Welcome back to SecureKYC",
+        });
+        navigate("/customer/dashboard");
+      }, 500);
     } catch (error: any) {
       toast({
         title: "Login failed",
         description: error.message || "Invalid credentials",
         variant: "destructive",
       });
-    } finally {
       setIsLoading(false);
     }
   };
