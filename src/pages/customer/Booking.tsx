@@ -1,0 +1,558 @@
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Calendar } from "@/components/ui/calendar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { 
+  Shield, 
+  ArrowLeft, 
+  Calendar as CalendarIcon, 
+  Clock,
+  CheckCircle,
+  Video,
+  User,
+  Star
+} from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { useToast } from "@/hooks/use-toast";
+import { format, addDays, addMinutes, isSameDay, isPast, isToday } from "date-fns";
+import { cn } from "@/lib/utils";
+
+interface Agent {
+  id: string;
+  name: string;
+  avatar: string;
+  rating: number;
+  completedCalls: number;
+  availability: "available" | "busy" | "limited";
+}
+
+interface TimeSlot {
+  time: string;
+  available: boolean;
+  agentId?: string;
+}
+
+const Booking = () => {
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [selectedTime, setSelectedTime] = useState<string | null>(null);
+  const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
+  const [isConfirmed, setIsConfirmed] = useState(false);
+  const [countdown, setCountdown] = useState("");
+
+  // Mock agents data
+  const agents: Agent[] = [
+    {
+      id: "agent-1",
+      name: "Sarah Williams",
+      avatar: "",
+      rating: 4.9,
+      completedCalls: 1247,
+      availability: "available"
+    },
+    {
+      id: "agent-2",
+      name: "Michael Chen",
+      avatar: "",
+      rating: 4.8,
+      completedCalls: 982,
+      availability: "limited"
+    },
+    {
+      id: "agent-3",
+      name: "Emily Rodriguez",
+      avatar: "",
+      rating: 4.9,
+      completedCalls: 1563,
+      availability: "available"
+    },
+    {
+      id: "agent-4",
+      name: "David Kumar",
+      avatar: "",
+      rating: 4.7,
+      completedCalls: 856,
+      availability: "busy"
+    }
+  ];
+
+  // Generate time slots (9 AM - 6 PM, 30-minute intervals)
+  const generateTimeSlots = (): TimeSlot[] => {
+    const slots: TimeSlot[] = [];
+    const startHour = 9;
+    const endHour = 18;
+    
+    for (let hour = startHour; hour < endHour; hour++) {
+      for (let minute = 0; minute < 60; minute += 30) {
+        const time = format(new Date().setHours(hour, minute, 0, 0), "h:mm a");
+        // Randomly assign availability for demo
+        const available = Math.random() > 0.3;
+        const agentId = available ? agents[Math.floor(Math.random() * agents.length)].id : undefined;
+        
+        slots.push({ time, available, agentId });
+      }
+    }
+    
+    return slots;
+  };
+
+  const [timeSlots] = useState<TimeSlot[]>(generateTimeSlots());
+
+  // Disable dates before today and after 30 days
+  const disabledDates = (date: Date) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const maxDate = addDays(today, 30);
+    return date < today || date > maxDate;
+  };
+
+  // Handle booking confirmation
+  const handleConfirmBooking = () => {
+    if (!selectedDate || !selectedTime || !selectedAgent) {
+      toast({
+        title: "Missing information",
+        description: "Please select date, time, and agent",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setIsConfirmed(true);
+    toast({
+      title: "Appointment booked!",
+      description: `Your video call is scheduled with ${selectedAgent.name}`,
+    });
+  };
+
+  // Countdown timer
+  useEffect(() => {
+    if (!isConfirmed || !selectedDate || !selectedTime) return;
+
+    const interval = setInterval(() => {
+      const [time, period] = selectedTime.split(" ");
+      const [hoursStr, minutesStr] = time.split(":");
+      let appointmentHour = parseInt(hoursStr);
+      if (period === "PM" && appointmentHour !== 12) appointmentHour += 12;
+      if (period === "AM" && appointmentHour === 12) appointmentHour = 0;
+
+      const appointmentDate = new Date(selectedDate);
+      appointmentDate.setHours(appointmentHour, parseInt(minutesStr), 0, 0);
+
+      const now = new Date();
+      const diff = appointmentDate.getTime() - now.getTime();
+
+      if (diff <= 0) {
+        setCountdown("Call is ready to join!");
+        clearInterval(interval);
+        return;
+      }
+
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const remainingHours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const secs = Math.floor((diff % (1000 * 60)) / 1000);
+
+      if (days > 0) {
+        setCountdown(`${days}d ${remainingHours}h ${mins}m`);
+      } else if (remainingHours > 0) {
+        setCountdown(`${remainingHours}h ${mins}m ${secs}s`);
+      } else {
+        setCountdown(`${mins}m ${secs}s`);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [isConfirmed, selectedDate, selectedTime]);
+
+  // Get agent by time slot
+  const getAgentForSlot = (slot: TimeSlot) => {
+    return agents.find(a => a.id === slot.agentId);
+  };
+
+  // Auto-select agent when time is selected
+  useEffect(() => {
+    if (selectedTime) {
+      const slot = timeSlots.find(s => s.time === selectedTime);
+      if (slot && slot.agentId) {
+        const agent = agents.find(a => a.id === slot.agentId);
+        if (agent) {
+          setSelectedAgent(agent);
+        }
+      }
+    }
+  }, [selectedTime]);
+
+  if (isConfirmed) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-background to-secondary flex items-center justify-center p-4">
+        <Card className="max-w-2xl w-full p-8 shadow-elevated animate-fade-in">
+          <div className="text-center">
+            <div className="w-20 h-20 rounded-full bg-success/10 flex items-center justify-center mx-auto mb-6">
+              <CheckCircle className="h-12 w-12 text-success" />
+            </div>
+            <h1 className="text-3xl font-bold mb-2">Appointment Confirmed!</h1>
+            <p className="text-muted-foreground mb-8">
+              Your video verification call has been scheduled
+            </p>
+
+            {/* Booking Details */}
+            <div className="space-y-4 mb-8">
+              <Card className="p-6 bg-gradient-to-br from-primary to-primary-glow text-primary-foreground">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-16 w-16 border-2 border-primary-foreground/20">
+                      <AvatarFallback className="bg-primary-foreground/10 text-primary-foreground text-lg">
+                        {selectedAgent?.name.split(' ').map(n => n[0]).join('')}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="text-left">
+                      <p className="font-semibold text-lg">{selectedAgent?.name}</p>
+                      <div className="flex items-center gap-1 text-sm opacity-90">
+                        <Star className="h-4 w-4 fill-current" />
+                        <span>{selectedAgent?.rating}</span>
+                        <span className="mx-1">•</span>
+                        <span>{selectedAgent?.completedCalls} calls</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 text-left">
+                  <div>
+                    <p className="text-sm opacity-75 mb-1">Date</p>
+                    <p className="font-semibold flex items-center gap-2">
+                      <CalendarIcon className="h-4 w-4" />
+                      {selectedDate && format(selectedDate, "MMM dd, yyyy")}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm opacity-75 mb-1">Time</p>
+                    <p className="font-semibold flex items-center gap-2">
+                      <Clock className="h-4 w-4" />
+                      {selectedTime}
+                    </p>
+                  </div>
+                </div>
+              </Card>
+
+              {/* Countdown */}
+              <Card className="p-6">
+                <p className="text-sm text-muted-foreground mb-2">Time until your call</p>
+                <p className="text-4xl font-bold text-primary">{countdown}</p>
+              </Card>
+
+              {/* Booking ID */}
+              <div className="p-4 bg-muted rounded-lg">
+                <p className="text-sm text-muted-foreground mb-1">Booking Reference</p>
+                <p className="font-mono font-semibold">#BK-{Date.now().toString().slice(-8)}</p>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3">
+              <Button 
+                size="lg" 
+                className="flex-1 bg-primary hover:bg-primary/90"
+                onClick={() => navigate("/customer/video-call")}
+              >
+                <Video className="h-5 w-5 mr-2" />
+                Join Video Call
+              </Button>
+              <Button 
+                size="lg" 
+                variant="outline"
+                onClick={() => navigate("/customer/dashboard")}
+              >
+                Go to Dashboard
+              </Button>
+            </div>
+
+            {/* Reminder */}
+            <Card className="p-4 mt-6 bg-muted/50">
+              <p className="text-sm text-muted-foreground">
+                📧 Confirmation email sent to your inbox<br />
+                💬 SMS reminder will be sent 15 minutes before your call
+              </p>
+            </Card>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-background to-secondary">
+      {/* Header */}
+      <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
+          <div className="flex items-center gap-4">
+            <Link to="/customer/dashboard">
+              <Button variant="ghost" size="sm">
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Back
+              </Button>
+            </Link>
+            <div className="flex items-center gap-2">
+              <Shield className="h-6 w-6 text-primary" />
+              <span className="text-xl font-bold">Book Appointment</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="container mx-auto px-4 py-8 max-w-6xl">
+        {/* Progress Steps */}
+        <div className="mb-8 animate-fade-in">
+          <div className="flex items-center justify-center gap-4">
+            <div className="flex items-center gap-2">
+              <div className={cn(
+                "w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold",
+                selectedDate ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+              )}>
+                1
+              </div>
+              <span className={cn(
+                "text-sm font-medium",
+                selectedDate ? "text-foreground" : "text-muted-foreground"
+              )}>
+                Select Date
+              </span>
+            </div>
+            <div className="w-12 h-0.5 bg-border" />
+            <div className="flex items-center gap-2">
+              <div className={cn(
+                "w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold",
+                selectedTime ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+              )}>
+                2
+              </div>
+              <span className={cn(
+                "text-sm font-medium",
+                selectedTime ? "text-foreground" : "text-muted-foreground"
+              )}>
+                Choose Time
+              </span>
+            </div>
+            <div className="w-12 h-0.5 bg-border" />
+            <div className="flex items-center gap-2">
+              <div className={cn(
+                "w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold",
+                selectedAgent ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+              )}>
+                3
+              </div>
+              <span className={cn(
+                "text-sm font-medium",
+                selectedAgent ? "text-foreground" : "text-muted-foreground"
+              )}>
+                Confirm
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Calendar Section */}
+          <Card className="p-6 shadow-card animate-slide-up">
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+              <CalendarIcon className="h-5 w-5 text-primary" />
+              Select Date
+            </h2>
+            <Calendar
+              mode="single"
+              selected={selectedDate}
+              onSelect={(date) => {
+                setSelectedDate(date);
+                setSelectedTime(null);
+                setSelectedAgent(null);
+              }}
+              disabled={disabledDates}
+              className="rounded-md border shadow-soft pointer-events-auto"
+            />
+            {selectedDate && (
+              <div className="mt-4 p-3 bg-primary/10 rounded-lg">
+                <p className="text-sm font-medium text-primary">
+                  {format(selectedDate, "EEEE, MMMM dd, yyyy")}
+                </p>
+              </div>
+            )}
+          </Card>
+
+          {/* Time Slots Section */}
+          <Card className="p-6 shadow-card animate-slide-up" style={{ animationDelay: "0.1s" }}>
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+              <Clock className="h-5 w-5 text-primary" />
+              Available Times
+            </h2>
+            {!selectedDate ? (
+              <div className="text-center py-12 text-muted-foreground">
+                <Clock className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                <p>Please select a date first</p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[500px] overflow-y-auto">
+                {timeSlots.map((slot, index) => {
+                  const agent = getAgentForSlot(slot);
+                  return (
+                    <button
+                      key={index}
+                      onClick={() => slot.available && setSelectedTime(slot.time)}
+                      disabled={!slot.available}
+                      className={cn(
+                        "w-full p-3 rounded-lg border-2 text-left transition-all",
+                        selectedTime === slot.time
+                          ? "border-primary bg-primary/10"
+                          : slot.available
+                          ? "border-border hover:border-primary/50 hover:bg-muted/50"
+                          : "border-border bg-muted/30 opacity-50 cursor-not-allowed"
+                      )}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold">{slot.time}</span>
+                        {slot.available ? (
+                          <Badge variant="secondary" className="bg-success/10 text-success text-xs">
+                            Available
+                          </Badge>
+                        ) : (
+                          <Badge variant="secondary" className="bg-muted text-muted-foreground text-xs">
+                            Booked
+                          </Badge>
+                        )}
+                      </div>
+                      {agent && slot.available && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          with {agent.name}
+                        </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          {/* Agent & Summary Section */}
+          <Card className="p-6 shadow-card animate-slide-up" style={{ animationDelay: "0.2s" }}>
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+              <User className="h-5 w-5 text-primary" />
+              Agent Details
+            </h2>
+            
+            {!selectedAgent ? (
+              <div className="text-center py-12 text-muted-foreground">
+                <User className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                <p>Select a time slot to see your agent</p>
+              </div>
+            ) : (
+              <>
+                {/* Agent Card */}
+                <Card className="p-4 mb-6 bg-muted/50">
+                  <div className="flex items-start gap-3 mb-4">
+                    <Avatar className="h-16 w-16">
+                      <AvatarFallback className="bg-primary/10 text-primary text-lg">
+                        {selectedAgent.name.split(' ').map(n => n[0]).join('')}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-lg">{selectedAgent.name}</h3>
+                      <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
+                        <div className="flex items-center gap-1">
+                          <Star className="h-4 w-4 fill-warning text-warning" />
+                          <span className="font-medium">{selectedAgent.rating}</span>
+                        </div>
+                        <span>•</span>
+                        <span>{selectedAgent.completedCalls} verified calls</span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <div className={cn(
+                      "w-2 h-2 rounded-full",
+                      selectedAgent.availability === "available" ? "bg-success animate-pulse" :
+                      selectedAgent.availability === "limited" ? "bg-warning" : "bg-destructive"
+                    )} />
+                    <span className="text-sm capitalize">{selectedAgent.availability}</span>
+                  </div>
+                </Card>
+
+                {/* Booking Summary */}
+                <div className="space-y-3 mb-6">
+                  <h3 className="font-semibold">Booking Summary</h3>
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Date</span>
+                      <span className="font-medium">
+                        {selectedDate && format(selectedDate, "MMM dd, yyyy")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Time</span>
+                      <span className="font-medium">{selectedTime}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Duration</span>
+                      <span className="font-medium">30 minutes</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Agent</span>
+                      <span className="font-medium">{selectedAgent.name}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Confirm Button */}
+                <Button 
+                  size="lg" 
+                  className="w-full bg-primary hover:bg-primary/90"
+                  onClick={handleConfirmBooking}
+                >
+                  <CheckCircle className="h-5 w-5 mr-2" />
+                  Confirm Booking
+                </Button>
+
+                {/* Note */}
+                <p className="text-xs text-muted-foreground text-center mt-4">
+                  You can reschedule or cancel anytime before your appointment
+                </p>
+              </>
+            )}
+          </Card>
+        </div>
+
+        {/* Help Section */}
+        <Card className="p-6 mt-8 bg-muted/50">
+          <h3 className="font-semibold mb-3">What to expect during your call</h3>
+          <div className="grid md:grid-cols-3 gap-4 text-sm">
+            <div className="flex gap-3">
+              <CheckCircle className="h-5 w-5 text-success flex-shrink-0" />
+              <div>
+                <p className="font-medium mb-1">Identity Verification</p>
+                <p className="text-muted-foreground">Show your documents and answer verification questions</p>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <CheckCircle className="h-5 w-5 text-success flex-shrink-0" />
+              <div>
+                <p className="font-medium mb-1">Face Match</p>
+                <p className="text-muted-foreground">AI-powered facial recognition and liveness detection</p>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <CheckCircle className="h-5 w-5 text-success flex-shrink-0" />
+              <div>
+                <p className="font-medium mb-1">Quick Approval</p>
+                <p className="text-muted-foreground">Get verified in minutes with instant decision</p>
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+export default Booking;
