@@ -14,6 +14,75 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_schedules: {
+        Row: {
+          agent_id: string
+          created_at: string
+          day_of_week: number
+          end_time: string
+          id: string
+          is_active: boolean
+          start_time: string
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          day_of_week: number
+          end_time: string
+          id?: string
+          is_active?: boolean
+          start_time: string
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          day_of_week?: number
+          end_time?: string
+          id?: string
+          is_active?: boolean
+          start_time?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      agent_settings: {
+        Row: {
+          agent_id: string
+          break_duration: number
+          created_at: string
+          id: string
+          is_accepting_bookings: boolean
+          max_bookings_per_day: number
+          max_bookings_per_slot: number
+          slot_duration: number
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          break_duration?: number
+          created_at?: string
+          id?: string
+          is_accepting_bookings?: boolean
+          max_bookings_per_day?: number
+          max_bookings_per_slot?: number
+          slot_duration?: number
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          break_duration?: number
+          created_at?: string
+          id?: string
+          is_accepting_bookings?: boolean
+          max_bookings_per_day?: number
+          max_bookings_per_slot?: number
+          slot_duration?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       call_recordings: {
         Row: {
           case_id: string

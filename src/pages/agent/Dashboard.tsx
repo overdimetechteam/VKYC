@@ -20,7 +20,8 @@ import {
   Timer,
   Users,
   Activity,
-  Loader2
+  Loader2,
+  Settings
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
@@ -32,7 +33,7 @@ import { useRealtimeAgentUpdates } from "@/hooks/useRealtimeAgentUpdates";
 
 const AgentDashboard = () => {
   const [selectedTab, setSelectedTab] = useState("today");
-  const { user } = useAuth();
+  const { user, userRole } = useAuth();
   const { data: profile } = useCustomerProfile();
 
   // Fetch real data from database
@@ -101,6 +102,14 @@ const AgentDashboard = () => {
                 Cases
               </Button>
             </Link>
+            {userRole === 'admin' && (
+              <Link to="/admin/agents">
+                <Button variant="outline" size="sm">
+                  <Settings className="h-4 w-4 mr-2" />
+                  Manage Agents
+                </Button>
+              </Link>
+            )}
             <Badge variant="secondary" className="bg-success/10 text-success">
               <Activity className="h-3 w-3 mr-1" />
               Online
