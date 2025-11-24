@@ -112,13 +112,17 @@ export const useCreateBooking = () => {
 
       if (fetchError) throw fetchError;
 
+      // Check if agentId is a mock agent (not a valid UUID)
+      const isMockAgent = agentId.startsWith('mock-agent-');
+      const actualAgentId = isMockAgent ? null : agentId;
+
       if (existingCase) {
         // Update existing case with scheduled time and agent
         const { data, error } = await supabase
           .from('verification_cases')
           .update({
             scheduled_at: scheduledAt.toISOString(),
-            agent_id: agentId,
+            agent_id: actualAgentId,
             status: 'scheduled'
           })
           .eq('id', existingCase.id)
@@ -134,7 +138,7 @@ export const useCreateBooking = () => {
           .insert({
             customer_id: user.id,
             scheduled_at: scheduledAt.toISOString(),
-            agent_id: agentId,
+            agent_id: actualAgentId,
             application_id: `APP-${Date.now().toString().slice(-8)}`,
             status: 'scheduled'
           })
