@@ -8,6 +8,7 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Landing from "./pages/Landing";
 import CustomerLogin from "./pages/CustomerLogin";
 import AgentLogin from "./pages/AgentLogin";
+import AgentSignup from "./pages/AgentSignup";
 import OTPVerify from "./pages/customer/OTPVerify";
 import CustomerDashboard from "./pages/customer/Dashboard";
 import Documents from "./pages/customer/Documents";
@@ -32,6 +33,7 @@ const App = () => (
             <Route path="/" element={<Landing />} />
             <Route path="/customer-login" element={<CustomerLogin />} />
             <Route path="/agent-login" element={<AgentLogin />} />
+            <Route path="/agent-signup" element={<AgentSignup />} />
             <Route path="/customer/otp-verify" element={<OTPVerify />} />
             <Route 
               path="/customer/dashboard" 

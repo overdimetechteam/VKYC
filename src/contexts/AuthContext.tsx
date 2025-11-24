@@ -7,6 +7,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   signUp: (email: string, password: string, fullName: string, phone: string) => Promise<void>;
+  signUpAgent: (email: string, password: string, fullName: string, phone: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   userRole: string | null;
@@ -106,6 +107,49 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const signUpAgent = async (email: string, password: string, fullName: string, phone: string) => {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: fullName,
+          phone: phone,
+        },
+      },
+    });
+
+    if (error) throw error;
+
+    // Create profile
+    if (data.user) {
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .insert([
+          {
+            user_id: data.user.id,
+            email: email,
+            full_name: fullName,
+            phone: phone,
+          },
+        ]);
+
+      if (profileError) throw profileError;
+
+      // Assign agent role
+      const { error: roleError } = await supabase
+        .from('user_roles')
+        .insert([
+          {
+            user_id: data.user.id,
+            role: 'agent',
+          },
+        ]);
+
+      if (roleError) throw roleError;
+    }
+  };
+
   const signIn = async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({
       email,
@@ -123,7 +167,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, signUp, signIn, signOut, userRole }}>
+    <AuthContext.Provider value={{ user, loading, signUp, signUpAgent, signIn, signOut, userRole }}>
       {children}
     </AuthContext.Provider>
   );
