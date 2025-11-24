@@ -51,11 +51,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const { data, error } = await supabase
         .from('user_roles')
         .select('role')
-        .eq('user_id', userId)
-        .single();
+        .eq('user_id', userId);
 
       if (error) throw error;
-      setUserRole(data?.role || 'customer');
+      
+      // Handle multiple roles - prioritize highest privilege
+      if (data && data.length > 0) {
+        const roles = data.map(r => r.role);
+        
+        // Priority order: admin > supervisor > agent > customer
+        if (roles.includes('admin')) {
+          setUserRole('admin');
+        } else if (roles.includes('supervisor')) {
+          setUserRole('supervisor');
+        } else if (roles.includes('agent')) {
+          setUserRole('agent');
+        } else {
+          setUserRole('customer');
+        }
+      } else {
+        setUserRole('customer'); // Default to customer
+      }
     } catch (error) {
       console.error('Error fetching user role:', error);
       setUserRole('customer'); // Default to customer
