@@ -62,7 +62,8 @@ export const useActiveCases = () => {
           )
         `)
         .eq('agent_id', user.id)
-        .in('status', ['scheduled', 'in-progress'])
+        .in('status', ['pending', 'in-progress'])
+        .not('scheduled_at', 'is', null)
         .order('scheduled_at', { ascending: true });
 
       if (error) throw error;
