@@ -30,7 +30,11 @@ export const useTodaySchedule = () => {
         .lte('scheduled_at', end.toISOString())
         .order('scheduled_at', { ascending: true });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Today schedule error:', error);
+        throw error;
+      }
+      console.log('Today schedule data:', { agentId: user.id, start: start.toISOString(), end: end.toISOString(), count: data?.length, data });
       return data || [];
     },
     enabled: !!user?.id,
@@ -66,7 +70,11 @@ export const useActiveCases = () => {
         .not('scheduled_at', 'is', null)
         .order('scheduled_at', { ascending: true });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Active cases error:', error);
+        throw error;
+      }
+      console.log('Active cases data:', { agentId: user.id, count: data?.length, data });
       return data || [];
     },
     enabled: !!user?.id,

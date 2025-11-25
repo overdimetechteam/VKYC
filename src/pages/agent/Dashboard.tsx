@@ -264,7 +264,7 @@ const AgentDashboard = () => {
                   <h2 className="text-xl font-semibold">Today's Schedule</h2>
                 </div>
                 <Badge variant="secondary">
-                  {todaySchedule.filter(c => c.status === 'scheduled').length} Upcoming
+                  {todaySchedule.filter(c => c.status === 'pending' || c.status === 'in-progress').length} Upcoming
                 </Badge>
               </div>
 
