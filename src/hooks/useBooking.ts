@@ -112,7 +112,7 @@ export const useCreateBooking = () => {
           .update({
             scheduled_at: scheduledAt.toISOString(),
             agent_id: actualAgentId,
-            status: 'pending'
+            status: 'scheduled'
           })
           .eq('id', existingCase.id)
           .select()
@@ -129,7 +129,7 @@ export const useCreateBooking = () => {
             scheduled_at: scheduledAt.toISOString(),
             agent_id: actualAgentId,
             application_id: `APP-${Date.now().toString().slice(-8)}`,
-            status: 'pending'
+            status: 'scheduled'
           })
           .select()
           .single();
