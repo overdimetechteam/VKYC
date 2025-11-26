@@ -284,14 +284,19 @@ const AgentDashboard = () => {
                   ) : (
                     todaySchedule.map((caseItem) => {
                       const scheduledTime = caseItem.scheduled_at ? new Date(caseItem.scheduled_at) : null;
-                      const status = getStatusVariant(caseItem.status);
+                      const now = new Date();
+                      const callDuration = 60; // minutes
+                      const expiryTime = scheduledTime ? new Date(scheduledTime.getTime() + callDuration * 60 * 1000) : null;
+                      const isExpired = expiryTime && now > expiryTime && caseItem.status !== 'completed' && caseItem.status !== 'approved' && caseItem.status !== 'rejected';
+                      const status = isExpired ? 'missed' : getStatusVariant(caseItem.status);
                       
                       return (
                         <Card 
                           key={caseItem.id} 
                           className={cn(
                             "p-4 transition-all hover:shadow-card",
-                            status === "active" && "bg-primary/5 border-primary/20"
+                            status === "active" && "bg-primary/5 border-primary/20",
+                            status === "missed" && "bg-destructive/5 border-destructive/20"
                           )}
                         >
                           <div className="flex items-center justify-between">
@@ -311,6 +316,11 @@ const AgentDashboard = () => {
                                   {status === "active" && (
                                     <Badge variant="secondary" className="bg-primary text-primary-foreground text-xs">
                                       Active
+                                    </Badge>
+                                  )}
+                                  {status === "missed" && (
+                                    <Badge variant="secondary" className="bg-destructive/10 text-destructive text-xs">
+                                      Missed
                                     </Badge>
                                   )}
                                 </div>
@@ -343,17 +353,19 @@ const AgentDashboard = () => {
                                   Review
                                 </Link>
                               </Button>
-                              <Button 
-                                size="sm" 
-                                className="bg-primary hover:bg-primary/90"
-                                disabled={status === "completed"}
-                                asChild
-                              >
-                                <Link to={`/agent/video-call/${caseItem.id}`}>
-                                  <Video className="h-4 w-4 mr-1" />
-                                  Join Call
-                                </Link>
-                              </Button>
+                              {status !== "missed" && (
+                                <Button 
+                                  size="sm" 
+                                  className="bg-primary hover:bg-primary/90"
+                                  disabled={status === "completed"}
+                                  asChild
+                                >
+                                  <Link to={`/agent/video-call/${caseItem.id}`}>
+                                    <Video className="h-4 w-4 mr-1" />
+                                    Join Call
+                                  </Link>
+                                </Button>
+                              )}
                             </div>
                           </div>
                         </Card>

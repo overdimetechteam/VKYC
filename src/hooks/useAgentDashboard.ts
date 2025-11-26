@@ -74,8 +74,19 @@ export const useActiveCases = () => {
         console.error('Active cases error:', error);
         throw error;
       }
-      console.log('Active cases data:', { agentId: user.id, count: data?.length, data });
-      return data || [];
+
+      // Filter out expired calls (scheduled time + 60 minutes has passed)
+      const now = new Date();
+      const activeData = (data || []).filter(caseItem => {
+        if (!caseItem.scheduled_at) return true;
+        const scheduledTime = new Date(caseItem.scheduled_at);
+        const callDuration = 60; // minutes
+        const expiryTime = new Date(scheduledTime.getTime() + callDuration * 60 * 1000);
+        return now < expiryTime;
+      });
+
+      console.log('Active cases data:', { agentId: user.id, count: activeData.length, data: activeData });
+      return activeData;
     },
     enabled: !!user?.id,
   });
